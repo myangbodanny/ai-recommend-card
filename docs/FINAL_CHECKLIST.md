@@ -17,7 +17,7 @@
 | 데모(배포) URL | https://ai-recommend-card.vercel.app | ✓ |
 | 코드 저장소 URL | https://github.com/myangbodanny/ai-recommend-card | ✓ |
 | 사용한 GenRank.com API | 작품 설명의 "GenRank.com 데이터 활용" 문단 (엔드포인트 6개) | ✓ |
-| 스크린샷 업로드 | `docs/screenshots/` 1~6 (실데이터, 스타벅스 2026-12-20 주간판) | ✓ 필드가 있으면 1·2·3·5 순 |
+| 스크린샷 업로드 | `docs/screenshots/` 1~8 (실데이터, 스타벅스 2026-12-20 주간판, 7 맞대결·8 주간 변동) | ✓ 필드가 있으면 1·2·7·8·5 순 |
 | 영상 링크 | 아래 3절 | 선택 |
 | 참가자 정보(이름·연락처 등) | 오너가 직접 입력 | 오너 |
 

@@ -178,3 +178,50 @@ export function highlightAnswer(text, names) {
 export function shareText({ name, category, rank, total, verdictText, url, week }) {
   return [`[AI 추천 성적표] ${name}`, verdictText, rank ? `${category} ${total}곳 중 ${rank}위 (${week} 주간판)` : null, url, 'Source: GenRank.com'].filter(Boolean).join('\n');
 }
+
+/** A vs B per surface from a matrix with both pinned. */
+export function vsRows(matrix, aId, bId) {
+  if (!matrix?.rows?.length) return [];
+  const A = matrix.rows.find((r) => r.id === aId), B = matrix.rows.find((r) => r.id === bId);
+  if (!A || !B) return [];
+  return (matrix.surfaces || []).map((s, i) => {
+    const ca = A.cells.find((c) => c.model_id === s.model_id) || A.cells[i];
+    const cb = B.cells.find((c) => c.model_id === s.model_id) || B.cells[i];
+    return { model_id: s.model_id, name: serviceName(s.model_id, s.name), trials: ca?.trials || 0,
+      am: ca?.mentions || 0, bm: cb?.mentions || 0, a: rate(ca?.mentions || 0, ca?.trials || 0), b: rate(cb?.mentions || 0, cb?.trials || 0) };
+  });
+}
+
+/** Headline for a head-to-head. */
+export function vsVerdict(rows, aName, bName) {
+  const valid = rows.filter((r) => r.trials > 0);
+  if (!valid.length) return { text: `${aName}와 ${bName}를 비교할 AI 데이터가 아직 없어요`, aw: 0, bw: 0, tie: 0 };
+  const aw = valid.filter((r) => r.a > r.b).length, bw = valid.filter((r) => r.b > r.a).length, tie = valid.length - aw - bw;
+  const lead = aw === bw ? null : aw > bw ? aName : bName;
+  const text = lead
+    ? `AI ${valid.length}곳 중 ${Math.max(aw, bw)}곳이 ${josa(lead, '을', '를')} 더 자주 추천해요`
+    : `AI ${valid.length}곳이 ${aName}와 ${bName}를 비슷하게 추천해요`;
+  return { text, aw, bw, tie };
+}
+
+/** Rank change over the history window: first and last measured rank. */
+export function rankJourney(points) {
+  const v = (points || []).filter((p) => p.rank != null);
+  if (v.length < 2) return null;
+  const first = v[0], last = v[v.length - 1];
+  return { from: first.rank, to: last.rank, fromWeek: first.week, toWeek: last.week, weeks: v.length, best: Math.min(...v.map((p) => p.rank)) };
+}
+
+/** Climbers, fallers and new entries across ranking boards. */
+export function movers(boards, n = 6) {
+  const all = [];
+  for (const b of boards || []) {
+    if (!b?.rankings) continue;
+    for (const r of b.rankings) all.push({ ...r, category: b.category, delta: r.previous_rank == null ? null : r.previous_rank - r.rank });
+  }
+  return {
+    up: all.filter((x) => x.delta > 0).sort((a, b) => b.delta - a.delta || a.rank - b.rank).slice(0, n),
+    down: all.filter((x) => x.delta < 0).sort((a, b) => a.delta - b.delta || a.rank - b.rank).slice(0, n),
+    fresh: all.filter((x) => x.delta === null).sort((a, b) => a.rank - b.rank).slice(0, n),
+  };
+}

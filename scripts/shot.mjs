@@ -42,6 +42,7 @@ async function shot(name, { url, width = 1280, dark = false, full = true, before
   await send('Page.navigate', { url });
   await sleep(300);
   await waitFor("document.querySelector('main') && !document.querySelector('main .skeleton, main .loading')");
+  await sleep(900);
   if (before) await before();
   await sleep(300);
   const { contentSize } = await send('Page.getLayoutMetrics');
@@ -67,6 +68,8 @@ await shot('3-answers', {
   },
 });
 await shot('4-search', { url: `${BASE}/#/search?q=${encodeURIComponent(process.env.SHOT_Q || '치과')}`, full: false });
+if (process.env.SHOT_VS) await shot('7-vs', { url: `${BASE}/#/vs/${process.env.SHOT_VS}` });
+await shot('8-weekly', { url: `${BASE}/#/weekly` });
 await shot('5-mobile', { url: `${BASE}/#/b/${ID}`, width: 390 });
 await shot('6-dark', { url: `${BASE}/#/b/${ID}`, dark: true, full: false });
 ws.close();

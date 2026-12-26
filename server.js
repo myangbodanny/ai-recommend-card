@@ -11,7 +11,7 @@ const { mode } = await import('./lib/genrank.js');
 
 const ROOT = fileURLToPath(new URL('./public/', import.meta.url));
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json', '.ico': 'image/x-icon' };
-const routes = Object.fromEntries(['search', 'report', 'answers', 'featured', 'status'].map((r) => [`/api/${r}`, nodeHandler(r)]));
+const routes = Object.fromEntries(['search', 'report', 'answers', 'featured', 'status', 'vs', 'weekly'].map((r) => [`/api/${r}`, nodeHandler(r)]));
 
 const server = createServer(async (req, res) => {
   const { pathname } = new URL(req.url, 'http://localhost');

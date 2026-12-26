@@ -1,6 +1,6 @@
 # 데모 스크립트 (약 90초) · 스크린샷 목록
 
-## 스크린샷 (`docs/screenshots/`, 실데이터 녹화본 기준: 스타벅스, 2026-12-20 주간판. 다시 찍기: `GENRANK_MODE=fixtures npm start` 후 `SHOT_ID=<entity id> SHOT_Q=<검색어> node scripts/shot.mjs http://localhost:3000 docs/screenshots`)
+## 스크린샷 (`docs/screenshots/`, 실데이터 녹화본 기준: 스타벅스, 2026-12-20 주간판. 다시 찍기: `GENRANK_MODE=fixtures npm start` 후 `SHOT_ID=<entity id> SHOT_Q=<검색어> SHOT_VS=<a id>/<b id> node scripts/shot.mjs http://localhost:3000 docs/screenshots`)
 | 파일 | 장면 |
 |---|---|
 | 1-home.png | 첫 화면: 질문형 제목, 검색창, 예시 브랜드 |

@@ -47,3 +47,20 @@ test('featured lists sample brands', async () => {
   const f = await call('featured', {});
   assert.equal(f.body.items.length, 3);
 });
+
+test('sample report, head-to-head and weekly include rank history', async () => {
+  const r = await call('report', { id: 'sample-saebom-dental' });
+  assert.equal(r.status, 200);
+  assert.ok(r.body.history.weeks.length >= 4);
+  assert.ok(r.body.history.points.some((p) => p.entity_id === 'sample-saebom-dental'));
+  const v = await call('vs', { a: 'sample-saebom-dental', b: 'sample-hayan-i-dental' });
+  assert.equal(v.status, 200);
+  assert.deepEqual(v.body.partial, []);
+  assert.ok(v.body.matrix.rows.filter((x) => x.pinned).length >= 2);
+  const w = await call('weekly', {});
+  assert.equal(w.status, 200);
+  assert.ok(w.body.boards.every((b) => !b.error && b.rankings.length));
+  assert.ok(w.body.history.points.length > 0);
+  const f = await call('featured', {});
+  assert.ok(f.body.stats.surfaces === 6 && f.body.stats.categories > 0);
+});

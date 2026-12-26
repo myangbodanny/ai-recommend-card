@@ -17,6 +17,10 @@
 | AI가 실제로 한 말 | overview `questions` + `/questions/{slug}/results` | 질문별·AI별 언급 칸, 답변 원문(우리 이름 강조), 그 답변이 꼽은 브랜드와 인용 링크 |
 | 경쟁 구도 | `/categories/{key}/rankings`, overview `co_mentions` | 이번 주 순위와 지난주 대비 변동, 같은 답변에 함께 나온 브랜드 |
 | AI가 참고하는 사이트 | `/categories/{key}/citations`, overview `sources` | 업종 전체 답변과 우리 언급 답변에서 각 사이트가 인용된 비율 비교 |
+| 순위 흐름 | `/categories/{key}/history?entity=` | 최근 10~12주 업종 순위 선 그래프, 우리와 경쟁사 강조 |
+| 경쟁사 맞대결 (`#/vs`) | overview ×2, matrix `pin=a&pin=b`, history, `/entities/{id}/history` | AI별 언급률 덤벨, 순위 흐름, 질문별 포함률, 한쪽에만 인용된 사이트, VS 공유 이미지 |
+| 주간 변동 (`#/weekly`) | `/categories/{key}/rankings` ×5, history | 5개 업종에서 가장 많이 오르고 내린 브랜드, 업종별 순위 레이스 |
+| 첫 화면 | `/categories` | 측정 규모(AI 6곳·질문 수·업종 수), 예시 브랜드 |
 
 GenRank.com 데이터가 없으면 이 앱은 보여 줄 것이 없습니다. 판정 문장, 비율, 할 일은 모두 위 응답의 횟수에서 계산합니다.
 
@@ -74,16 +78,21 @@ GenRank.com 키에는 분·일·월 한도가 있습니다(참가 계정: 분당
 ## 구조
 
 ```
-api/            Vercel 함수 (search, report, answers, featured, status)
+api/            Vercel 함수 (search, report, answers, featured, status, vs, weekly)
 lib/genrank.js  GenRank.com API 클라이언트: 데이터 모드, 키 보관, 캐시(메모리+디스크), ETag, 재시도, 녹화
 lib/limits.js   분당 제한(Limiter), 일·월 예산(Budget)
 lib/handler.js  입력 검증, 방문자별 분당 제한, 오류 메시지
 lib/mock.js     샘플 데이터 (API v2.13.1 응답 모양, 가상의 브랜드)
 public/         화면 (HTML/CSS/JS, 외부 스크립트·폰트 없음)
 public/insights.js  판정·비교·할 일 계산 (순수 함수, 테스트 대상)
+public/js/charts.js 순위 흐름·덤벨·스파크라인 SVG (의존성 없음)
+public/js/share.js  1200×630 공유 이미지 (canvas)
+public/og.png       링크 미리보기 이미지 (scripts/og.html을 헤드리스 Chrome으로 찍음)
+docs/DESIGN.md      디자인 레퍼런스·토큰·검토 기록
 server.js       로컬 서버
 scripts/shot.mjs    헤드리스 Chrome 스크린샷
 scripts/live-check.mjs  최소 호출 실데이터 점검·녹화
+scripts/warm.sh     평일 캐시 데우기 (예시 브랜드·맞대결·주간 변동)
 test/           node --test
 ```
 

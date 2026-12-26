@@ -79,3 +79,35 @@ test('unitRate accepts 0-1 and 0-100', () => {
   assert.equal(unitRate(40), 0.4);
   assert.equal(unitRate(null), null);
 });
+
+test('head-to-head rows and verdict', async () => {
+  const { vsRows, vsVerdict } = await import('../public/insights.js');
+  const matrix = {
+    surfaces: [{ model_id: 'x/chatgpt', name: 'ChatGPT' }, { model_id: 'x/gemini', name: 'Gemini' }, { model_id: 'x/claude', name: 'Claude' }],
+    rows: [
+      { id: 'a', cells: [{ model_id: 'x/chatgpt', trials: 10, mentions: 5 }, { model_id: 'x/gemini', trials: 10, mentions: 2 }, { model_id: 'x/claude', trials: 0, mentions: 0 }] },
+      { id: 'b', cells: [{ model_id: 'x/chatgpt', trials: 10, mentions: 1 }, { model_id: 'x/gemini', trials: 10, mentions: 2 }, { model_id: 'x/claude', trials: 0, mentions: 0 }] },
+    ],
+  };
+  const rows = vsRows(matrix, 'a', 'b');
+  assert.equal(rows.length, 3);
+  assert.equal(rows[0].a, 0.5);
+  const v = vsVerdict(rows, '가게', '나라');
+  assert.equal(v.aw, 1); assert.equal(v.tie, 1);
+  assert.match(v.text, /AI 2곳 중 1곳이 가게를 더 자주/);
+  assert.deepEqual(vsRows(matrix, 'a', 'zzz'), []);
+  assert.match(vsVerdict([], '가', '나').text, /아직 없어요/);
+});
+
+test('rank journey and weekly movers', async () => {
+  const { rankJourney, movers } = await import('../public/insights.js');
+  assert.equal(rankJourney([{ week: 'w1', rank: null }, { week: 'w2', rank: 9 }]), null);
+  const j = rankJourney([{ week: 'w1', rank: 20 }, { week: 'w2', rank: 3 }, { week: 'w3', rank: 5 }]);
+  assert.deepEqual([j.from, j.to, j.best, j.weeks], [20, 5, 3, 3]);
+  const m = movers([{ category: { key: 'c' }, rankings: [
+    { id: '1', rank: 1, previous_rank: 4 }, { id: '2', rank: 2, previous_rank: 1 }, { id: '3', rank: 3, previous_rank: null }, { id: '4', rank: 4, previous_rank: 4 },
+  ] }, { category: { key: 'd' }, error: true }]);
+  assert.deepEqual(m.up.map((x) => [x.id, x.delta]), [['1', 3]]);
+  assert.deepEqual(m.down.map((x) => [x.id, x.delta]), [['2', -1]]);
+  assert.deepEqual(m.fresh.map((x) => x.id), ['3']);
+});
