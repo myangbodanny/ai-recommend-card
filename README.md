@@ -1,6 +1,6 @@
 # AI 추천 성적표
 
-> **데모: (배포 후 URL 추가 예정)** · 데이터: GenRank.com
+> **데모: https://ai-recommend-card.vercel.app** · 데이터: GenRank.com
 
 **ChatGPT·Gemini·Claude·Google AI·네이버 AI는 우리 가게를 추천하고 있을까?**
 브랜드 이름(또는 웹사이트)을 넣으면 [GenRank.com](https://www.genrank.com) 데이터로 AI별 추천 성적, 경쟁 구도, AI가 참고하는 사이트, 실제 AI 답변 원문을 한 화면에 보여 주고, 그 숫자에서 바로 나온 "오늘 할 일"을 알려 줍니다.
