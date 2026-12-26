@@ -1,0 +1,33 @@
+// Local server: static files from public/ + the same /api routes as on Vercel.
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { extname, join, normalize } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { loadEnv } from './lib/env.js';
+
+loadEnv();
+const { nodeHandler } = await import('./lib/handler.js');
+const { mode } = await import('./lib/genrank.js');
+
+const ROOT = fileURLToPath(new URL('./public/', import.meta.url));
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json', '.ico': 'image/x-icon' };
+const routes = Object.fromEntries(['search', 'report', 'answers', 'featured', 'status'].map((r) => [`/api/${r}`, nodeHandler(r)]));
+
+const server = createServer(async (req, res) => {
+  const { pathname } = new URL(req.url, 'http://localhost');
+  if (routes[pathname]) return routes[pathname](req, res);
+  const rel = normalize(decodeURIComponent(pathname === '/' ? '/index.html' : pathname)).replace(/^([/\\])+/, '');
+  const file = join(ROOT, rel);
+  if (!file.startsWith(ROOT)) { res.statusCode = 403; return res.end(); }
+  try {
+    const data = await readFile(file);
+    res.setHeader('Content-Type', TYPES[extname(file)] || 'application/octet-stream');
+    res.end(data);
+  } catch {
+    res.statusCode = 404;
+    res.end('Not found');
+  }
+});
+
+const port = Number(process.env.PORT) || 3000;
+server.listen(port, () => console.log(`AI 추천 성적표 → http://localhost:${port}  (data: ${mode()})`));
