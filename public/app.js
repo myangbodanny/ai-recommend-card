@@ -174,7 +174,7 @@ async function renderHome() {
       [st.surfaces, '곳', 'AI 서비스'],
       [`${st.approx ? '약 ' : ''}${fmt(st.questions)}`, '개', '매주 묻는 질문'],
       [fmt(st.categories), '개', '업종'],
-    ].map(([n, u, l]) => `<div><dt>${l}</dt><dd><b class="num">${n}</b>${u}</dd></div>`).join('') + `<p class="hero-stats-note">${st.week ? `${h(st.week)} 주간판 · ` : ''}Source: GenRank.com</p>`;
+    ].map(([n, u, l]) => `<div><dt>${l}</dt><dd><b class="num">${n}</b>${u}</dd></div>`).join('') + `<p class="hero-stats-note">${f.mode === 'sample' ? '샘플 데이터 기준(가상)' : `${st.week ? `${h(st.week)} 주간판 · ` : ''}Source: GenRank.com`}</p>`;
   }
   document.getElementById('featured').innerHTML = f.items.map((x) => `<a class="chip" href="#/b/${encodeURIComponent(x.id)}">${h(x.name)} <small>${h(x.category)}</small></a>`).join('');
   if (!f.preview) { document.getElementById('preview').innerHTML = ''; return; }
@@ -185,7 +185,7 @@ async function renderHome() {
     const v = verdict(rows, ent.name);
     const focus = (r.overview.categories || []).find((c) => c.key === r.focus);
     document.getElementById('preview').innerHTML = `<div class="card fade-in">
-      <div class="preview-label">실제 진단 예시 · ${h(r.rankings?.week_start || '')} 주간판</div>
+      <div class="preview-label">${r.mode === 'sample' ? '샘플 진단 예시 (가상 브랜드)' : `실제 진단 예시 · ${h(r.rankings?.week_start || '')} 주간판`}</div>
       <h3>${h(v.text)}</h3>
       <div class="eyebrow" style="margin-bottom:8px"><b>${h(ent.name)}</b>${focus ? `<span>${h(focus.name_ko)} ${focus.rank}위 / ${fmt(focus.total)}곳</span>` : ''}</div>
       ${surfaceBars(rows, ent.name, { rival: false, compact: true })}
