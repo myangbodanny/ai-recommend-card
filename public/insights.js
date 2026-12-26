@@ -17,6 +17,19 @@ function hasBatchim(word) {
 /** Korean particle: josa('새봄치과', '은', '는') → '새봄치과는'. */
 export const josa = (word, withB, withoutB) => `${word}${hasBatchim(word) ? withB : withoutB}`;
 
+/** Service names people know, from the provider's model id; falls back to the API's own name. */
+const SERVICE = [
+  [/naver-ai-overview|naver-ai-briefing/, '네이버 AI 브리핑'], [/naver-ai-mode|naver-ai-tab/, '네이버 AI 탭'],
+  [/google-ai-overview/, 'Google AI 개요'], [/google-ai-mode/, 'Google AI 모드'], [/bing-copilot|copilot/, 'Copilot'],
+  [/^openai\//, 'ChatGPT'], [/^anthropic\//, 'Claude'], [/^google\/gemini/, 'Gemini'], [/^perplexity\//, 'Perplexity'],
+];
+export function serviceName(modelId = '', name = '') {
+  const hit = SERVICE.find(([re]) => re.test(modelId));
+  return hit ? hit[1] : name || modelId.split('/').pop();
+}
+/** Weight as 0–1 (the API sends 0–100; sample data 0–1). */
+export const unitWeight = (w) => (w === null || w === undefined ? null : w > 1 ? w / 100 : w);
+
 /** Per-surface comparison of the brand against the category leader (or runner-up when the brand leads). */
 export function surfaceRows(matrix, entityId) {
   if (!matrix?.rows?.length || !matrix.surfaces?.length) return [];
@@ -29,7 +42,7 @@ export function surfaceRows(matrix, entityId) {
     const rc = rival ? rival.cells.find((c) => c.model_id === s.model_id) || rival.cells[i] : null;
     const avgM = ranked.reduce((a, r) => a + ((r.cells.find((c) => c.model_id === s.model_id) || {}).mentions || 0), 0) / (ranked.length || 1);
     return {
-      model_id: s.model_id, name: s.name, weight: s.weight, role: s.role,
+      model_id: s.model_id, name: serviceName(s.model_id, s.name), model: s.name, weight: unitWeight(s.weight), role: s.role,
       trials: cell.trials, mentions: cell.mentions, rate: rate(cell.mentions, cell.trials),
       rival: rc ? { name: rival.name, rank: rival.rank, mentions: rc.mentions, rate: rate(rc.mentions, rc.trials) } : null,
       avgRate: rate(avgM, cell.trials),

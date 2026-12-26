@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-delete process.env.GENRANK_API_KEY; // sample mode
+delete process.env.GENRANK_MODE; // sample mode is the default, whatever .env holds
 const { handle, validate } = await import('../lib/handler.js');
 const call = (route, qs) => handle(route, new URL(`http://x/api/${route}?${new URLSearchParams(qs)}`), `t-${Math.random()}`);
 

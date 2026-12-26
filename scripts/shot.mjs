@@ -66,7 +66,7 @@ await shot('3-answers', {
     await evaluate("document.querySelector('.answers').scrollIntoView({block:'center'})");
   },
 });
-await shot('4-search', { url: `${BASE}/#/search?q=${encodeURIComponent('치과')}`, full: false });
+await shot('4-search', { url: `${BASE}/#/search?q=${encodeURIComponent(process.env.SHOT_Q || '치과')}`, full: false });
 await shot('5-mobile', { url: `${BASE}/#/b/${ID}`, width: 390 });
 await shot('6-dark', { url: `${BASE}/#/b/${ID}`, dark: true, full: false });
 ws.close();

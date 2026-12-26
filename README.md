@@ -1,9 +1,11 @@
 # AI 추천 성적표
 
+> **데모: (배포 후 URL 추가 예정)** · 데이터: GenRank.com
+
 **ChatGPT·Gemini·Claude·Google AI·네이버 AI는 우리 가게를 추천하고 있을까?**
 브랜드 이름(또는 웹사이트)을 넣으면 [GenRank.com](https://www.genrank.com) 데이터로 AI별 추천 성적, 경쟁 구도, AI가 참고하는 사이트, 실제 AI 답변 원문을 한 화면에 보여 주고, 그 숫자에서 바로 나온 "오늘 할 일"을 알려 줍니다.
 
-![리포트 화면](docs/screenshots/2-report.png)
+![리포트 화면 (스타벅스, 2026-12-20 주간판)](docs/screenshots/2-report.png)
 
 ## 무엇을 보여 주나
 
@@ -25,43 +27,69 @@ node --version   # 20 이상
 npm start        # http://localhost:3000
 ```
 
-의존성은 없습니다. `GENRANK_API_KEY`가 없으면 **샘플 데이터 모드**로 동작합니다. 가상의 브랜드(새봄치과, 카페 오월 등)로 만든 응답이고, 실제 API와 모양이 같습니다. 화면 상단에 "샘플 데이터" 띠가 표시됩니다.
+의존성은 없습니다. 기본은 **샘플 데이터 모드**입니다. 가상의 브랜드(새봄치과, 카페 오월 등)로 만든 응답이고, 실제 API와 모양이 같습니다. 화면 상단에 "샘플 데이터" 띠가 표시됩니다.
 
-## 실데이터로 실행
+## 데이터 모드 (`GENRANK_MODE`)
 
-1. https://www.genrank.com/api-key 에서 키를 발급합니다(Google 로그인, 무료).
-2. `.env.example`을 `.env`로 복사하고 `GENRANK_API_KEY=grk_...`를 넣습니다. `.env`는 git에 올라가지 않습니다.
-3. `npm start`
+| 값 | 데이터 | API 호출 |
+|---|---|---|
+| `sample` (기본) | 내장 샘플(가상의 브랜드) | 0 |
+| `fixtures` | `fixtures/`에 녹화해 둔 실제 응답 | 0 |
+| `live` | GenRank.com API (`GENRANK_API_KEY` 필요) | 캐시에 없을 때만 |
+
+실제 API는 `GENRANK_MODE=live`를 명시했을 때만 부릅니다. 개발과 테스트는 샘플이나 녹화 응답으로 합니다.
+
+```bash
+cp .env.example .env          # GENRANK_API_KEY=grk_... 입력
+GENRANK_MODE=live GENRANK_RECORD=1 node scripts/live-check.mjs 스타벅스   # 약 7회 호출, fixtures/에 녹화
+GENRANK_MODE=fixtures npm start                                           # 녹화본으로 화면 개발 (0회)
+```
 
 키는 서버(`lib/genrank.js`)에서만 씁니다. 브라우저는 `/api/*`만 부르고, 키는 응답에 담기지 않습니다(GenRank.com API는 CORS를 열지 않습니다).
 
+## 호출 한도 지키기
+
+GenRank.com 키에는 분·일·월 한도가 있습니다(참가 계정: 분당 30, 하루 1,000, 월 10,000. 일요일은 분당 10, 하루 100). 이 앱은 그 안에서만 움직입니다.
+
+- **캐시**: 서버 메모리+디스크와 CDN(`s-maxage`). 평일 12시간, 새 주간판이 나오는 일·월요일은 2시간. 같은 브랜드를 다시 보면 API를 부르지 않습니다.
+- **분당 제한**: 요일별 한도의 80%, 동시 3개. 429는 `Retry-After`를 따르고, 하루 한도 초과(`QUOTA_EXCEEDED`)면 자정까지 멈춥니다.
+- **일일 차단선**: 요일별 하루 한도의 80%(평일 800, 일요일 80)와 월 잔여를 남은 날수로 나눈 값 중 작은 값. 넘으면 저장된 결과만 보여 주고, 새 조회 대신 "샘플 데이터로 둘러보기"를 안내합니다.
+- 현재 사용량: `GET /api/status`.
+
+예산표와 계산 근거는 [docs/RULES.md §7](docs/RULES.md#7-호출-한도-예산-2026-12-27-작성-실측-반영)에 있습니다.
+
 ## 배포 (Vercel Hobby, 무료)
 
-- `public/` 폴더가 정적 파일, `api/*.js`가 서버리스 함수입니다. 빌드 단계는 없습니다.
-- Vercel 프로젝트 환경변수에 `GENRANK_API_KEY`를 넣습니다.
+| 항목 | 값 |
+|---|---|
+| Framework Preset | **Other** |
+| Build Command | 비워 둠 (빌드 없음) |
+| Output Directory | `public` (`vercel.json`에도 지정) |
+| Install Command | 기본값 그대로 (의존성 없음) |
+| Node.js Version | 20 이상 (기본값 OK) |
+| 환경 변수 | `GENRANK_API_KEY` = 발급받은 키, `GENRANK_MODE` = `live` |
+
+`api/*.js`는 서버리스 함수로 자동 배포됩니다. `GENRANK_MODE`를 넣지 않으면 샘플 데이터로 동작합니다.
 
 ## 구조
 
 ```
 api/            Vercel 함수 (search, report, answers, featured, status)
-lib/genrank.js  GenRank.com API 클라이언트: 키 보관, 6시간 캐시, ETag, 429/503 때 마지막 응답 재사용, 일일 한도 보호
+lib/genrank.js  GenRank.com API 클라이언트: 데이터 모드, 키 보관, 캐시(메모리+디스크), ETag, 재시도, 녹화
+lib/limits.js   분당 제한(Limiter), 일·월 예산(Budget)
 lib/handler.js  입력 검증, 방문자별 분당 제한, 오류 메시지
 lib/mock.js     샘플 데이터 (API v2.13.1 응답 모양, 가상의 브랜드)
 public/         화면 (HTML/CSS/JS, 외부 스크립트·폰트 없음)
 public/insights.js  판정·비교·할 일 계산 (순수 함수, 테스트 대상)
 server.js       로컬 서버
 scripts/shot.mjs    헤드리스 Chrome 스크린샷
+scripts/live-check.mjs  최소 호출 실데이터 점검·녹화
 test/           node --test
 ```
 
 ```bash
 npm test
 ```
-
-## 호출량
-
-- 진단 1건 = API 4회(overview, matrix, rankings, citations). 질문 답변 원문 열기 = 1회. 같은 요청은 6시간 동안 캐시합니다(한국 인덱스는 주 1회 갱신).
-- 일일 남은 한도가 5회 아래로 내려가면 캐시된 결과만 보여 줍니다.
 
 ## 데이터 출처와 표기
 

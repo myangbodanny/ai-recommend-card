@@ -1,6 +1,6 @@
 import {
   surfaceRows, verdict, neighbours, rankChange, sourceTable, topDomainsFor, actions, highlightAnswer,
-  shareText, pct, unitRate, josa, TYPE_KO,
+  shareText, pct, unitRate, josa, TYPE_KO, serviceName,
 } from './insights.js';
 
 const $main = document.getElementById('main');
@@ -25,13 +25,14 @@ document.getElementById('theme').addEventListener('click', () => {
 
 // ---------- api ----------
 const memo = new Map();
+const forceSample = () => sessionStorage.getItem('sample') === '1';
 async function api(route, params = {}) {
-  const qs = new URLSearchParams(params).toString();
+  const qs = new URLSearchParams(forceSample() ? { ...params, sample: '1' } : params).toString();
   const key = `${route}?${qs}`;
   if (memo.has(key)) return memo.get(key);
   const p = fetch(`/api/${route}?${qs}`).then(async (r) => {
     const body = await r.json().catch(() => ({}));
-    if (!r.ok) throw Object.assign(new Error(body.error || '데이터를 불러오지 못했어요.'), { status: r.status });
+    if (!r.ok) throw Object.assign(new Error(body.error || '데이터를 불러오지 못했어요.'), { status: r.status, offerSample: body.offer_sample });
     return body;
   });
   memo.set(key, p);
@@ -40,11 +41,22 @@ async function api(route, params = {}) {
 }
 
 let MODE = null;
-function showMode(mode) {
-  if (MODE === mode) return;
-  MODE = mode;
-  $banner.hidden = mode !== 'sample';
-  $banner.textContent = '샘플 데이터로 보는 중이에요. 등장하는 브랜드는 모두 가상이며, 실제 GenRank.com 수치가 아닙니다.';
+function showMode(mode, stale) {
+  const key = `${mode}:${forceSample()}:${!!stale}`;
+  if (MODE === key) return;
+  MODE = key;
+  if (mode === 'sample') {
+    $banner.hidden = false;
+    $banner.innerHTML = forceSample()
+      ? '샘플 데이터로 보는 중이에요(가상의 브랜드, 실제 수치 아님). <button class="linkish" type="button" id="leave-sample">실데이터로 돌아가기</button>'
+      : '샘플 데이터로 보는 중이에요. 등장하는 브랜드는 모두 가상이며, 실제 GenRank.com 수치가 아닙니다.';
+    document.getElementById('leave-sample')?.addEventListener('click', () => { sessionStorage.removeItem('sample'); memo.clear(); MODE = null; location.hash = '#/'; route(); });
+  } else if (stale) {
+    $banner.hidden = false;
+    $banner.textContent = '지금은 새로 조회하지 못해 이전에 저장된 결과를 보여 드려요.';
+  } else {
+    $banner.hidden = true;
+  }
 }
 
 function toast(msg) {
@@ -108,7 +120,7 @@ async function renderHome() {
   document.getElementById('home-q').focus({ preventScroll: true });
   try {
     const f = await api('featured');
-    showMode(f.mode);
+    showMode(f.mode, f.stale);
     document.getElementById('featured').innerHTML = f.items.length
       ? `<span class="hint" style="width:100%;margin:0">예시로 보기</span>${f.items.map((x) => `<a class="chip" href="#/b/${encodeURIComponent(x.id)}">${h(x.name)} <small>${h(x.category)}</small></a>`).join('')}`
       : '';
@@ -124,7 +136,7 @@ async function renderSearch(q) {
   $main.innerHTML = `<p class="loading" role="status">"${h(q)}" 찾는 중…</p>`;
   let res;
   try { res = await api('search', { q }); } catch (e) { return showError(e, () => renderSearch(q)); }
-  showMode(res.mode);
+  showMode(res.mode, res.stale);
   const list = res.entities || [];
   if (list.length === 1) { location.replace(`#/b/${encodeURIComponent(list[0].id)}`); return; }
   if (!list.length) {
@@ -143,8 +155,11 @@ async function renderSearch(q) {
 const hasFinal = (w) => josa(w, '은', '는').endsWith('은');
 
 function showError(e, retry) {
-  $main.innerHTML = `<div class="error" role="alert"><p>${h(e.message)}</p><p><button class="btn ghost" type="button" id="retry">다시 시도</button> <a class="btn ghost" href="#/">처음으로</a></p></div>`;
+  $main.innerHTML = `<div class="error" role="alert"><p>${h(e.message)}</p><p><button class="btn ghost" type="button" id="retry">다시 시도</button> <a class="btn ghost" href="#/">처음으로</a>
+    ${e.offerSample ? ' <button class="btn" type="button" id="go-sample">샘플 데이터로 둘러보기</button>' : ''}</p></div>`;
   document.getElementById('retry').onclick = retry;
+  const gs = document.getElementById('go-sample');
+  if (gs) gs.onclick = () => { sessionStorage.setItem('sample', '1'); memo.clear(); MODE = null; location.hash = '#/'; route(); };
 }
 
 // ---------- report ----------
@@ -159,7 +174,7 @@ async function renderReport(id, wanted) {
   $main.innerHTML = skeleton();
   let r;
   try { r = await api('report', wanted ? { id, category: wanted } : { id }); } catch (e) { return showError(e, () => renderReport(id, wanted)); }
-  showMode(r.mode);
+  showMode(r.mode, r.stale);
   const ov = r.overview;
   const ent = ov.entity;
   const name = ent.name;
@@ -170,10 +185,14 @@ async function renderReport(id, wanted) {
   const nb = neighbours(r.rankings, ent.id);
   const sources = sourceTable(r.citations, ov.sources, ent.score_summary?.mentions_4w);
   const todo = actions({ name, rows, sources, questions: ov.questions, site: ent.site, neighbour: nb });
-  const surfaceName = Object.fromEntries((r.matrix?.surfaces || []).map((s) => [s.model_id, s.name]));
+  const surfaceName = Object.fromEntries((r.matrix?.surfaces || []).map((s) => [s.model_id, serviceName(s.model_id, s.name)]));
+  const activeQs = (ov.questions || []).filter((q) => q.status !== 'retired');
+  const cellsOf = (q) => (q.models || []).filter((m) => !r.matrix?.surfaces?.length || surfaceName[m.model_id]);
   const week = r.rankings?.week_start || ov.runs?.[0]?.week_start || '';
   const trend = (ov.trend || []).find((t) => t.category.key === r.focus) || ov.trend?.[0];
-  const ranked = (ov.categories || []).filter((c) => c.rank);
+  const rankedAll = (ov.categories || []).filter((c) => c.rank);
+  // Tabs: the focus plus the brand's strongest other categories (best rank share first), at most 6.
+  const ranked = [...rankedAll].sort((a, b) => (a.key === r.focus ? -1 : b.key === r.focus ? 1 : a.rank / a.total - b.rank / b.total)).slice(0, 6);
   const reached = rows.filter((x) => x.mentions > 0).length;
   const summary = ent.score_summary || {};
   const shareUrl = location.href;
@@ -212,7 +231,7 @@ async function renderReport(id, wanted) {
       ${rows.length ? `<div class="legend"><span><i style="background:var(--s1)"></i>${h(name)}</span>${rows[0].rival ? `<span><i style="background:var(--s2)"></i>${rows[0].rival.rank}위 ${h(rows[0].rival.name)}</span>` : ''}</div>
       ${rows.map((s) => `
         <div class="surface">
-          <div class="name">${h(s.name)}${s.role === 'observed' ? '<small>관찰용(점수 미반영)</small>' : s.weight ? `<small>가중치 ${Math.round(s.weight * 100)}%</small>` : ''}</div>
+          <div class="name">${h(s.name)}<small>${h(s.model && s.model !== s.name ? `${s.model} · ` : '')}${s.role === 'observed' ? '관찰용(점수 미반영)' : s.weight ? `가중치 ${Math.round(s.weight * 100)}%` : ''}</small></div>
           <div class="bars">
             <div class="bar me" title="${h(name)}"><span class="sr-only">${h(name)}</span><div class="track"><div class="fill me" style="width:${(s.rate ?? 0) * 100}%"></div></div><span class="val ${s.mentions === 0 ? 'zero' : ''}">${s.mentions}/${s.trials} · ${pct(s.rate)}</span></div>
             ${s.rival ? `<div class="bar" title="${h(s.rival.name)}"><span class="sr-only">${h(s.rival.name)}</span><div class="track"><div class="fill rival" style="width:${(s.rival.rate ?? 0) * 100}%"></div></div><span class="val">${s.rival.mentions}/${s.trials} · ${pct(s.rival.rate)}</span></div>` : ''}
@@ -230,11 +249,11 @@ async function renderReport(id, wanted) {
   <section class="card" aria-labelledby="h-q">
     <h2 id="h-q">AI가 실제로 한 말</h2>
     <p class="desc">${h(josa(name, "이", "가"))} 측정된 질문들 (최근 4주 포함률 순). 칸은 AI별 <b>언급/질문 횟수</b>예요. 답변 원문을 열어 AI가 누구를 추천했는지 확인하세요.</p>
-    ${(ov.questions || []).length ? ov.questions.map((q) => `
+    ${activeQs.length ? activeQs.map((q) => `
       <div class="q" id="q-${h(q.slug)}">
         <div class="q-head"><div class="q-text">“${h(q.text)}”${q.status === 'retired' ? ' <span class="pill same">— 종료된 질문</span>' : ''}</div>
           <span class="pill ${unitRate(q.inclusion_rate_4w) >= 0.5 ? 'good' : unitRate(q.inclusion_rate_4w) > 0 ? 'warn' : 'crit'}">${pct(unitRate(q.inclusion_rate_4w))}</span></div>
-        <div class="q-meta">${(q.models || []).map((m) => `<span class="cell ${m.trials ? (m.mentions ? 'hit' : 'miss') : ''}">${h(surfaceName[m.model_id] || m.model_id.split('/').pop())} ${m.mentions}/${m.trials}</span>`).join('')}</div>
+        <div class="q-meta">${cellsOf(q).map((m) => `<span class="cell ${m.trials ? (m.mentions ? 'hit' : 'miss') : ''}">${h(surfaceName[m.model_id] || serviceName(m.model_id))} ${m.mentions}/${m.trials}</span>`).join('')}</div>
         <button class="linkish" type="button" data-answers="${h(q.slug)}" aria-expanded="false">AI 답변 원문 보기</button>
         <div class="answers-slot"></div>
       </div>`).join('') : '<p class="empty">이 브랜드가 측정된 질문이 아직 없어요.</p>'}
@@ -289,7 +308,8 @@ async function renderReport(id, wanted) {
 function howFor(a, r, name) {
   if (a.kind === 'surface') {
     const top = topDomainsFor(r.citations, a.model_id);
-    const sname = (r.matrix?.surfaces || []).find((s) => s.model_id === a.model_id)?.name || 'AI';
+    const sf = (r.matrix?.surfaces || []).find((s) => s.model_id === a.model_id);
+    const sname = sf ? serviceName(sf.model_id, sf.name) : 'AI';
     return top.length
       ? `<div class="how">이 업종에서 ${h(josa(sname, '이', '가'))} 가장 많이 인용한 곳: ${top.map((d) => `<code>${h(d.domain)}</code> ${d.responses}건`).join(', ')}. 여기에 ${h(name)} 정보가 실리게 하세요.</div>`
       : `<div class="how">이번 주 이 업종에서 ${h(sname)} 답변의 인용 출처가 없어요. 공식 사이트와 후기 페이지부터 갖추세요.</div>`;
@@ -316,7 +336,7 @@ async function toggleAnswers(btn, name, aliases, surfaceName) {
     const order = (res.models || []).map((m) => m.model_id);
     return order.indexOf(a.model_id) - order.indexOf(b.model_id);
   });
-  const label = (id) => surfaceName[id] || (res.models || []).find((m) => m.model_id === id)?.name || id.split('/').pop();
+  const label = (id) => surfaceName[id] || serviceName(id, (res.models || []).find((m) => m.model_id === id)?.name);
   const ok = resp.filter((x) => x.status === 'ok');
   const said = ok.filter((x) => (x.entities || []).some((e) => names.includes(e.name)));
   const others = {};
@@ -324,7 +344,7 @@ async function toggleAnswers(btn, name, aliases, surfaceName) {
   const topOthers = Object.entries(others).sort((a, b) => b[1] - a[1]).slice(0, 3);
   slot.innerHTML = `<div class="answers">
     <div class="answer-body" style="padding-bottom:0"><b>${h(res.week_start)} 주</b> · 답변한 AI ${ok.length}곳 중 <b>${said.length}곳</b>이 ${h(josa(name, "을", "를"))} 언급${topOthers.length ? ` · 가장 많이 함께/대신 나온 곳: ${topOthers.map(([n, c]) => `${h(n)}(${c})`).join(', ')}` : ''}</div>
-    <div class="answer-tabs" role="tablist">${resp.map((x, i) => `<button role="tab" type="button" aria-selected="${i === 0}" data-i="${i}">${(x.entities || []).some((e) => names.includes(e.name)) ? '✓ ' : x.status === 'ok' ? '✕ ' : '— '}${h(label(x.model_id))}</button>`).join('')}</div>
+    <div class="answer-tabs" role="tablist">${resp.map((x, i) => `<button role="tab" type="button" aria-selected="false" data-i="${i}">${(x.entities || []).some((e) => names.includes(e.name)) ? '✓ ' : x.status === 'ok' ? '✕ ' : '— '}${h(label(x.model_id))}</button>`).join('')}</div>
     <div class="answer-body" data-body></div></div>`;
   const body = slot.querySelector('[data-body]');
   const show = (i) => {
@@ -339,7 +359,7 @@ async function toggleAnswers(btn, name, aliases, surfaceName) {
       ${(x.citations || []).length ? `<div class="cites">인용: ${x.citations.slice(0, 6).map((c) => `<a href="${h(c.url)}" target="_blank" rel="noopener nofollow">${h(c.domain)}</a>`).join(' · ')}</div>` : ''}`;
   };
   slot.querySelectorAll('[role=tab]').forEach((t) => { t.onclick = () => show(Number(t.dataset.i)); });
-  show(0);
+  show(Math.max(0, resp.findIndex((x) => (x.entities || []).some((e) => names.includes(e.name)))));
 }
 
 route();
