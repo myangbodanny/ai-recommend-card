@@ -1,18 +1,31 @@
 // Share card: a 1200×630 PNG drawn on a canvas in the browser (no server, no dependencies).
 const FONT = '-apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Malgun Gothic", "Noto Sans KR", sans-serif';
 
+// Word-based wrap (Korean keep-all style); a single over-long word falls back to character breaks.
 function wrap(ctx, text, maxWidth, maxLines) {
+  const fits = (t) => ctx.measureText(t).width <= maxWidth;
   const lines = [];
   let line = '';
-  for (const ch of String(text)) {
-    if (ctx.measureText(line + ch).width > maxWidth && line) {
-      lines.push(line);
-      line = ch.trim() ? ch : '';
-      if (lines.length === maxLines) break;
-    } else line += ch;
+  for (const word of String(text).split(/\s+/).filter(Boolean)) {
+    const next = line ? `${line} ${word}` : word;
+    if (fits(next)) { line = next; continue; }
+    if (line) lines.push(line);
+    line = word;
+    while (!fits(line)) { // break a long word
+      let i = line.length;
+      while (i > 1 && !fits(line.slice(0, i))) i--;
+      lines.push(line.slice(0, i));
+      line = line.slice(i);
+    }
   }
-  if (lines.length < maxLines && line) lines.push(line);
-  if (lines.length === maxLines && lines.join('').length < String(text).length) lines[maxLines - 1] = `${lines[maxLines - 1].slice(0, -1)}…`;
+  if (line) lines.push(line);
+  if (lines.length > maxLines) {
+    const kept = lines.slice(0, maxLines);
+    let last = kept[maxLines - 1];
+    while (last && !fits(`${last}…`)) last = last.slice(0, -1);
+    kept[maxLines - 1] = `${last}…`;
+    return kept;
+  }
   return lines;
 }
 
@@ -66,18 +79,45 @@ export function drawCard(card) {
   return c;
 }
 
-/** Share the card as a file when the platform allows, otherwise download it. */
-export async function shareCard(card, filename) {
+/**
+ * Show the card in a preview dialog with share (when the platform can share files), save and close.
+ * notify(msg) reports the outcome (toast).
+ */
+export async function shareCard(card, filename, notify = () => {}) {
   const canvas = drawCard(card);
   const blob = await new Promise((r) => canvas.toBlob(r, 'image/png'));
   const file = new File([blob], filename, { type: 'image/png' });
-  if (navigator.canShare?.({ files: [file] })) {
-    try { await navigator.share({ files: [file], title: card.title, text: card.verdict }); return 'shared'; } catch { /* cancelled → download */ }
-  }
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = filename;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-  return 'downloaded';
+  const url = URL.createObjectURL(blob);
+  const canShare = !!navigator.canShare?.({ files: [file] });
+  document.getElementById('share-dialog')?.remove();
+  const d = document.createElement('dialog');
+  d.id = 'share-dialog';
+  d.className = 'share-dialog';
+  d.setAttribute('aria-labelledby', 'share-dialog-title');
+  d.innerHTML = `<div class="sd-head"><h2 id="share-dialog-title">공유 이미지</h2><button class="icon-btn" type="button" data-act="close" aria-label="닫기">✕</button></div>
+    <img class="sd-img" alt="" width="1200" height="630">
+    <p class="sd-note">1200×630 · 링크 미리보기와 SNS에 맞는 크기예요</p>
+    <div class="sd-actions">
+      ${canShare ? '<button class="btn" type="button" data-act="share">공유하기</button>' : ''}
+      <a class="btn ${canShare ? 'ghost' : ''}" data-act="save" download="${filename}">이미지 저장</a>
+      <button class="btn ghost" type="button" data-act="close">닫기</button>
+    </div>`;
+  const img = d.querySelector('img');
+  img.src = url;
+  img.alt = `${card.title}: ${card.verdict}`;
+  d.querySelector('[data-act="save"]').href = url;
+  document.body.appendChild(d);
+  const close = () => d.close();
+  d.addEventListener('close', () => { d.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000); });
+  d.addEventListener('click', async (e) => {
+    if (e.target === d) return close(); // backdrop
+    const act = e.target.closest('[data-act]')?.dataset.act;
+    if (act === 'close') close();
+    if (act === 'save') { notify('이미지를 저장했어요'); setTimeout(close, 300); }
+    if (act === 'share') {
+      try { await navigator.share({ files: [file], title: card.title, text: card.verdict }); notify('공유했어요'); close(); } catch { /* cancelled */ }
+    }
+  });
+  d.showModal();
+  return 'previewed';
 }

@@ -358,10 +358,9 @@ async function renderReport(id, wanted) {
   document.getElementById('share').onclick = () => copy(shareText({ name, category: focus?.name_ko, rank: focus?.rank, total: focus?.total, verdictText: v.text, url, week }));
   document.getElementById('copylink').onclick = () => copy(url);
   document.getElementById('card').onclick = async () => {
-    const res = await shareCard({ kicker: `AI 추천 성적표 · ${week} 주간판`, title: name, verdict: v.text,
+    await shareCard({ kicker: `AI 추천 성적표 · ${week} 주간판`, title: name, verdict: v.text,
       stat: focus ? `${focus.name_ko} ${fmt(focus.total)}곳 중 ${focus.rank}위 · 4주 포함률 ${pct(unitRate(summary.inclusion_rate_4w))}` : '',
-      rows: rows.map((x) => ({ name: x.name, a: x.rate })), url: SITE }, `ai-report-${ent.slug || 'brand'}.png`);
-    toast(res === 'shared' ? '공유했어요' : '이미지를 저장했어요');
+      rows: rows.map((x) => ({ name: x.name, a: x.rate })), url: SITE }, `ai-report-${ent.slug || 'brand'}.png`, toast);
   };
   $main.querySelectorAll('[data-answers]').forEach((b) => { b.onclick = () => toggleAnswers(b, name, ent.aliases || [], surfaceName); });
   $main.querySelectorAll('[data-goto-q]').forEach((b) => {
@@ -531,9 +530,8 @@ async function renderVs(a, b, wanted) {
   </div>`;
   document.getElementById('copylink').onclick = () => copy(shareUrl);
   document.getElementById('card').onclick = async () => {
-    const res = await shareCard({ kicker: `AI 추천 맞대결 · ${catA?.name_ko || ''}`, title: `${A.name} vs ${B.name}`, verdict: vv.text,
-      stat: `AI 우세 ${vv.aw} : ${vv.bw}${vv.tie ? ` (동률 ${vv.tie})` : ''}`, rows: rows.map((x) => ({ name: x.name, a: x.a, b: x.b })), aLabel: A.name, bLabel: B.name, url: SITE }, 'ai-vs.png');
-    toast(res === 'shared' ? '공유했어요' : '이미지를 저장했어요');
+    await shareCard({ kicker: `AI 추천 맞대결 · ${catA?.name_ko || ''}`, title: `${A.name} vs ${B.name}`, verdict: vv.text,
+      stat: `AI 우세 ${vv.aw} : ${vv.bw}${vv.tie ? ` (동률 ${vv.tie})` : ''}`, rows: rows.map((x) => ({ name: x.name, a: x.a, b: x.b })), aLabel: A.name, bLabel: B.name, url: SITE }, 'ai-vs.png', toast);
   };
 }
 

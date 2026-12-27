@@ -239,6 +239,18 @@ mark { background: var(--mark); color: inherit; border-radius: 3px; padding: 0 2
 .mover .sub { color: var(--muted); font-size: var(--fs-xs); }
 .boards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--sp-4); }
 
+/* ───────── Share preview dialog ───────── */
+.share-dialog { width: min(720px, calc(100vw - 2 * var(--sp-4))); max-height: calc(100vh - 2 * var(--sp-4)); padding: var(--sp-5); border: 1px solid var(--line); border-radius: var(--r-l); background: var(--surface); color: var(--ink); box-shadow: 0 24px 64px rgba(16, 24, 40, .28); }
+.share-dialog::backdrop { background: rgba(8, 12, 18, .55); backdrop-filter: blur(2px); }
+.share-dialog[open] { animation: sd-in .18s ease-out; }
+@keyframes sd-in { from { opacity: 0; transform: translateY(8px) scale(.98); } }
+.sd-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--sp-3); }
+.sd-head h2 { font-size: var(--fs-l); margin: 0; }
+.sd-img { display: block; width: 100%; height: auto; border-radius: var(--r-m); border: 1px solid var(--line); background: var(--surface-2); }
+.sd-note { margin: var(--sp-2) 0 var(--sp-4); font-size: var(--fs-xs); color: var(--muted); }
+.sd-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); justify-content: flex-end; }
+@media (prefers-reduced-motion: reduce) { .share-dialog[open] { animation: none; } }
+
 /* ───────── Responsive ───────── */
 @media (max-width: 960px) {
   .hero { grid-template-columns: 1fr; gap: var(--sp-5); }
@@ -264,6 +276,8 @@ mark { background: var(--mark); color: inherit; border-radius: 3px; padding: 0 2
   .db-row { grid-template-columns: 1fr 96px; }
   .db-row .db-track { grid-column: 1 / -1; grid-row: 2; }
   .big-search input { font-size: 16px; }
+  .share-dialog { padding: var(--sp-4); }
+  .sd-actions .btn { flex: 1; justify-content: center; }
   th, td { padding-left: 6px; padding-right: 6px; }
 }
 @media print {
