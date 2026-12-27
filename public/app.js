@@ -13,6 +13,9 @@ const fmt = (n) => (typeof n === 'number' ? n.toLocaleString('ko-KR') : '–');
 const md = (d) => (d ? `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}` : '');
 const TONE = { good: ['✓', '좋음'], warn: ['!', '주의'], crit: ['✕', '위험'], info: ['ⓘ', '정보'] };
 const SITE = 'ai-recommend-card.vercel.app';
+// GenRank.com brand page (slug pattern seen in citation URLs, e.g. /ko-kr/e/<slug>); hidden for sample brands
+const grLink = (ent, mode, label = 'GenRank.com에서 원본 보기 ↗', cls = 'btn small ghost') => (mode !== 'sample' && ent?.slug
+  ? `<a class="${cls}" href="https://www.genrank.com/ko-kr/e/${encodeURIComponent(ent.slug)}" target="_blank" rel="noopener">${label}</a>` : '');
 
 // ---------- theme ----------
 const root = document.documentElement;
@@ -174,7 +177,7 @@ async function renderHome() {
       [st.surfaces, '곳', 'AI 서비스'],
       [`${st.approx ? '약 ' : ''}${fmt(st.questions)}`, '개', '매주 묻는 질문'],
       [fmt(st.categories), '개', '업종'],
-    ].map(([n, u, l]) => `<div><dt>${l}</dt><dd><b class="num">${n}</b>${u}</dd></div>`).join('') + `<p class="hero-stats-note">${f.mode === 'sample' ? '샘플 데이터 기준(가상)' : `${st.week ? `${h(st.week)} 주간판 · ` : ''}Source: GenRank.com`}</p>`;
+    ].map(([n, u, l]) => `<div><dt>${l}</dt><dd><b class="num">${n}</b>${u}</dd></div>`).join('') + `<p class="hero-stats-note">${f.mode === 'sample' ? '샘플 데이터 기준(가상)' : `${st.week ? `${h(st.week)} 주간판 · ` : ''}출처: <a href="https://www.genrank.com" rel="noopener" target="_blank">GenRank.com</a>`}</p>`;
   }
   document.getElementById('featured').innerHTML = f.items.map((x) => `<a class="chip" href="#/b/${encodeURIComponent(x.id)}">${h(x.name)} <small>${h(x.category)}</small></a>`).join('');
   if (!f.preview) { document.getElementById('preview').innerHTML = ''; return; }
@@ -272,6 +275,7 @@ async function renderReport(id, wanted) {
       <button class="btn small ghost" type="button" id="share">요약 복사</button>
       <button class="btn small ghost" type="button" id="copylink">링크 복사</button>
       ${rivals[0] ? `<a class="btn small ghost" href="#/vs/${encodeURIComponent(ent.id)}/${encodeURIComponent(rivals[0].id)}">${h(rivals[0].name)}와 맞대결 →</a>` : ''}
+      ${grLink(ent, r.mode)}
     </div>
   </section>
 
@@ -502,9 +506,9 @@ async function renderVs(a, b, wanted) {
   <h1 class="fade-in" style="font-size:var(--fs-3xl);margin:0 0 14px;line-height:1.25">${h(vv.text)}</h1>
   ${tabs.length > 1 ? `<div class="tabs" style="margin-bottom:14px">${tabs.map((c) => `<a class="tab" href="#/vs/${encodeURIComponent(A.id)}/${encodeURIComponent(B.id)}?c=${encodeURIComponent(c.key)}" aria-current="${c.key === r.focus}">${h(c.name_ko)}</a>`).join('')}</div>` : ''}
   <section class="vs-head fade-in">
-    <div class="vs-side a"><div class="nm">${h(A.name)}</div><div class="meta">${h(catA?.name_ko || '')} ${catA?.rank ?? '–'}위 / ${fmt(catA?.total)}곳</div><div class="big">${vv.aw}<small style="font-size:15px;color:var(--muted)"> AI 우세</small></div><a class="linkish" href="#/b/${encodeURIComponent(A.id)}">성적표 보기</a></div>
+    <div class="vs-side a"><div class="nm">${h(A.name)}</div><div class="meta">${h(catA?.name_ko || '')} ${catA?.rank ?? '–'}위 / ${fmt(catA?.total)}곳</div><div class="big">${vv.aw}<small style="font-size:15px;color:var(--muted)"> AI 우세</small></div><a class="linkish" href="#/b/${encodeURIComponent(A.id)}">성적표 보기</a>${grLink(A, r.mode, ' · GenRank.com ↗', 'linkish')}</div>
     <div class="vs-badge" aria-hidden="true">VS</div>
-    <div class="vs-side b"><div class="nm">${h(B.name)}</div><div class="meta">${h(catB?.name_ko || '')} ${catB?.rank ?? '–'}위 / ${fmt(catB?.total)}곳</div><div class="big">${vv.bw}<small style="font-size:15px;color:var(--muted)"> AI 우세</small></div><a class="linkish" href="#/b/${encodeURIComponent(B.id)}">성적표 보기</a></div>
+    <div class="vs-side b"><div class="nm">${h(B.name)}</div><div class="meta">${h(catB?.name_ko || '')} ${catB?.rank ?? '–'}위 / ${fmt(catB?.total)}곳</div><div class="big">${vv.bw}<small style="font-size:15px;color:var(--muted)"> AI 우세</small></div><a class="linkish" href="#/b/${encodeURIComponent(B.id)}">성적표 보기</a>${grLink(B, r.mode, ' · GenRank.com ↗', 'linkish')}</div>
   </section>
   <div class="r-actions" style="margin-bottom:16px">
     <button class="btn small" type="button" id="card">공유 이미지 만들기</button>

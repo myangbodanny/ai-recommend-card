@@ -6,6 +6,11 @@
   <title>AI 추천 성적표 · ChatGPT·Gemini·네이버 AI는 우리를 추천할까?</title>
   <meta name="description" content="ChatGPT, Gemini, Claude, Google AI, 네이버 AI가 우리 브랜드를 얼마나 추천하는지, 경쟁사와 무엇이 다른지, 다음에 무엇을 하면 되는지. GenRank.com 데이터로 1분 진단.">
   <meta name="theme-color" content="#0f1420">
+  <meta name="robots" content="index, follow">
+  <link rel="canonical" href="https://ai-recommend-card.vercel.app/">
+  <meta property="og:url" content="https://ai-recommend-card.vercel.app/">
+  <meta property="og:site_name" content="AI 추천 성적표">
+  <meta property="og:locale" content="ko_KR">
   <meta property="og:type" content="website">
   <meta property="og:title" content="AI 추천 성적표 — AI는 우리 브랜드를 추천할까?">
   <meta property="og:description" content="AI 6곳의 추천 성적, 경쟁사 맞대결, 주간 순위 변동. GenRank.com 데이터.">
@@ -15,6 +20,7 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"AI 추천 성적표","url":"https://ai-recommend-card.vercel.app/","inLanguage":"ko","applicationCategory":"BusinessApplication","operatingSystem":"Web","offers":{"@type":"Offer","price":"0","priceCurrency":"KRW"},"description":"ChatGPT·Gemini·Claude·Google AI·네이버 AI가 우리 브랜드를 얼마나 추천하는지 AI별로 보여 주는 무료 진단. 출처: GenRank.com 데이터."}</script>
 </head>
 <body>
   <a class="skip" href="#main">본문으로 건너뛰기</a>
@@ -34,9 +40,15 @@
     </div>
   </header>
   <div id="banner" class="banner" hidden></div>
-  <main id="main" tabindex="-1"></main>
+  <main id="main" tabindex="-1">
+    <section class="hero">
+      <h1>AI는 우리 브랜드를 추천하고 있을까?</h1>
+      <p class="lead">ChatGPT·Gemini·Claude·Google AI·네이버 AI에 사람들이 실제로 묻는 질문을 GenRank.com이 매주 측정합니다. 브랜드 이름을 검색하면 AI별 추천 성적, 경쟁사와의 맞대결, 주간 순위 변동, 다음에 할 일을 보여 드려요.</p>
+      <noscript><p>이 앱은 자바스크립트가 필요해요. 원본 데이터는 <a href="https://www.genrank.com">GenRank.com</a>에서 볼 수 있어요.</p></noscript>
+    </section>
+  </main>
   <footer class="footer">
-    <p><strong>Source: GenRank.com</strong> — 순위·점수·언급 횟수·인용 출처는 <a href="https://www.genrank.com" rel="noopener" target="_blank">GenRank.com</a> API 값 그대로입니다. 비율(%)·판정 문장·할 일은 이 앱이 그 값으로 계산한 것이며 GenRank.com의 공식 발표가 아닙니다.</p>
+    <p><strong>출처: <a href="https://www.genrank.com" rel="noopener" target="_blank">GenRank.com</a></strong> (Source: GenRank.com) — 순위·점수·언급 횟수·인용 출처는 <a href="https://www.genrank.com" rel="noopener" target="_blank">GenRank.com</a> API 값 그대로입니다. 비율(%)·판정 문장·할 일은 이 앱이 그 값으로 계산한 것이며 GenRank.com의 공식 발표가 아닙니다.</p>
     <p>GenRank.com 공모전 2027 개발 부문 출품작 · GenRank.com이 특정 브랜드를 보증하지 않습니다.</p>
   </footer>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>

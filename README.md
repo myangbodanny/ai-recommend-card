@@ -102,11 +102,17 @@ npm test
 
 ## 데이터 출처와 표기
 
-- **Source: GenRank.com.** 순위, 점수, 언급·시도 횟수, 인용 출처는 GenRank.com API 값 그대로입니다.
+- **출처: GenRank.com** (Source: GenRank.com). 순위, 점수, 언급·시도 횟수, 인용 출처는 GenRank.com API 값 그대로입니다.
 - 비율(%), 판정 문장, 할 일은 이 앱이 그 값으로 계산한 것이며 GenRank.com의 공식 발표가 아닙니다. GenRank.com은 특정 브랜드를 보증하지 않습니다.
 - 데이터 이용 조건: https://www.genrank.com/terms#data-license
 
 GenRank.com 개발·영상 공모전 2027 개발 부문 출품작.
+
+## 만든 방법
+
+- AI 도구: Anthropic Claude Code로 기획 정리, 코드 작성, 테스트, 화면 디자인 검수, 문서 작성을 했습니다. 화면의 데이터는 AI가 만들지 않았고 모두 GenRank.com API에서 옵니다.
+- 외부 코드: 배포되는 앱에는 외부 라이브러리가 없습니다(Node.js 내장 기능만 사용).
+- 글꼴·아이콘: 기기 기본 글꼴만 씁니다. 아이콘, 차트, 공유 이미지는 직접 그렸습니다.
 
 ## License
 

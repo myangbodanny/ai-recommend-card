@@ -74,7 +74,7 @@ export function drawCard(card) {
 
   x.fillStyle = 'rgba(255,255,255,.12)'; x.fillRect(64, H - 96, W - 128, 1);
   x.font = `600 22px ${FONT}`; x.fillStyle = '#9fb3d1';
-  x.fillText('Source: GenRank.com · 최근 4주 AI 답변 중 언급 비율(앱 계산)', 64, H - 52);
+  x.fillText('출처: GenRank.com · 최근 4주 AI 답변 중 언급 비율(앱 계산)', 64, H - 52);
   x.textAlign = 'right'; x.fillStyle = '#ffffff'; x.fillText(card.url || location.host, W - 64, H - 52); x.textAlign = 'left';
   return c;
 }

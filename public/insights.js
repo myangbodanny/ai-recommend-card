@@ -176,7 +176,7 @@ export function highlightAnswer(text, names) {
 
 /** Plain-text summary for sharing. */
 export function shareText({ name, category, rank, total, verdictText, url, week }) {
-  return [`[AI 추천 성적표] ${name}`, verdictText, rank ? `${category} ${total}곳 중 ${rank}위 (${week} 주간판)` : null, url, 'Source: GenRank.com'].filter(Boolean).join('\n');
+  return [`[AI 추천 성적표] ${name}`, verdictText, rank ? `${category} ${total}곳 중 ${rank}위 (${week} 주간판)` : null, url, '출처: GenRank.com (Source: GenRank.com)'].filter(Boolean).join('\n');
 }
 
 /** A vs B per surface from a matrix with both pinned. */

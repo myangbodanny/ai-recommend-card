@@ -10,7 +10,10 @@ const { nodeHandler } = await import('./lib/handler.js');
 const { mode } = await import('./lib/genrank.js');
 
 const ROOT = fileURLToPath(new URL('./public/', import.meta.url));
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json', '.ico': 'image/x-icon' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json', '.ico': 'image/x-icon', '.xml': 'application/xml; charset=utf-8', '.txt': 'text/plain; charset=utf-8' };
+// Same security headers as production (vercel.json), so CSP problems show up locally too.
+const vercel = JSON.parse(await readFile(new URL('./vercel.json', import.meta.url), 'utf8'));
+const HEADERS = (vercel.headers || []).filter((h) => h.source === '/(.*)').flatMap((h) => h.headers);
 const routes = Object.fromEntries(['search', 'report', 'answers', 'featured', 'status', 'vs', 'weekly'].map((r) => [`/api/${r}`, nodeHandler(r)]));
 
 const server = createServer(async (req, res) => {
@@ -22,6 +25,7 @@ const server = createServer(async (req, res) => {
   try {
     const data = await readFile(file);
     res.setHeader('Content-Type', TYPES[extname(file)] || 'application/octet-stream');
+    for (const h of HEADERS) res.setHeader(h.key, h.value);
     res.end(data);
   } catch {
     res.statusCode = 404;
