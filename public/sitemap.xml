@@ -1,4 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://ai-recommend-card.vercel.app/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>
+  <url><loc>https://ai-recommend-card.vercel.app/weekly</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://ai-recommend-card.vercel.app/vs/0dcec988-af33-4d25-aca3-f1f2023c14c5/b557293f-367b-434c-88a3-cf06f963bd3d</loc><changefreq>weekly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://ai-recommend-card.vercel.app/b/0dcec988-af33-4d25-aca3-f1f2023c14c5</loc><changefreq>weekly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://ai-recommend-card.vercel.app/b/b557293f-367b-434c-88a3-cf06f963bd3d</loc><changefreq>weekly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://ai-recommend-card.vercel.app/b/10729737-1992-40fe-b5b4-af973861e261</loc><changefreq>weekly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://ai-recommend-card.vercel.app/b/8797a3d9-93b6-4e3c-a97c-d4d658fb43c2</loc><changefreq>weekly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://ai-recommend-card.vercel.app/b/fa99df3e-1930-4d28-87a3-508a3d054b29</loc><changefreq>weekly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://ai-recommend-card.vercel.app/b/f27b24f0-80a4-42b9-90b9-96e2023144f9</loc><changefreq>weekly</changefreq><priority>0.6</priority></url>
 </urlset>

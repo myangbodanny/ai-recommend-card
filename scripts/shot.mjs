@@ -57,9 +57,9 @@ await send('Page.enable');
 await send('Runtime.enable');
 const ID = process.env.SHOT_ID || 'sample-saebom-dental';
 await shot('1-home', { url: `${BASE}/#/`, full: false });
-await shot('2-report', { url: `${BASE}/#/b/${ID}` });
+await shot('2-report', { url: `${BASE}/b/${ID}` });
 await shot('3-answers', {
-  url: `${BASE}/#/b/${ID}`, full: false,
+  url: `${BASE}/b/${ID}`, full: false,
   before: async () => {
     await evaluate("document.querySelector('[data-goto-q]')?.click() || document.querySelector('[data-answers]').click()");
     await waitFor("document.querySelector('.answer-text')");
@@ -68,9 +68,9 @@ await shot('3-answers', {
   },
 });
 await shot('4-search', { url: `${BASE}/#/search?q=${encodeURIComponent(process.env.SHOT_Q || '치과')}`, full: false });
-if (process.env.SHOT_VS) await shot('7-vs', { url: `${BASE}/#/vs/${process.env.SHOT_VS}` });
-await shot('8-weekly', { url: `${BASE}/#/weekly` });
-await shot('5-mobile', { url: `${BASE}/#/b/${ID}`, width: 390 });
-await shot('6-dark', { url: `${BASE}/#/b/${ID}`, dark: true, full: false });
+if (process.env.SHOT_VS) await shot('7-vs', { url: `${BASE}/vs/${process.env.SHOT_VS}` });
+await shot('8-weekly', { url: `${BASE}/weekly` });
+await shot('5-mobile', { url: `${BASE}/b/${ID}`, width: 390 });
+await shot('6-dark', { url: `${BASE}/b/${ID}`, dark: true, full: false });
 ws.close();
 chrome.kill();

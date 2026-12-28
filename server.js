@@ -19,7 +19,9 @@ const routes = Object.fromEntries(['search', 'report', 'answers', 'featured', 's
 const server = createServer(async (req, res) => {
   const { pathname } = new URL(req.url, 'http://localhost');
   if (routes[pathname]) return routes[pathname](req, res);
-  const rel = normalize(decodeURIComponent(pathname === '/' ? '/index.html' : pathname)).replace(/^([/\\])+/, '');
+  // Same rewrites as vercel.json: app screens are served by index.html.
+  const spa = pathname === '/' || /^\/(b|vs|weekly|search)(\/|$)/.test(pathname);
+  const rel = normalize(decodeURIComponent(spa ? '/index.html' : pathname)).replace(/^([/\\])+/, '');
   const file = join(ROOT, rel);
   if (!file.startsWith(ROOT)) { res.statusCode = 403; return res.end(); }
   try {

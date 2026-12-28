@@ -48,7 +48,7 @@ function showMode(mode, stale) {
   if (mode === 'sample') {
     $banner.hidden = false;
     $banner.innerHTML = `샘플 데이터로 보는 중이에요. 등장하는 브랜드는 모두 가상이며 실제 GenRank.com 수치가 아닙니다.${forceSample() ? ' <button class="linkish" type="button" id="leave-sample">실데이터로 돌아가기</button>' : ''}`;
-    document.getElementById('leave-sample')?.addEventListener('click', () => { sessionStorage.removeItem('sample'); memo.clear(); MODE = null; location.hash = '#/'; route(); });
+    document.getElementById('leave-sample')?.addEventListener('click', () => { sessionStorage.removeItem('sample'); memo.clear(); MODE = null; nav('/'); });
   } else if (stale) {
     $banner.hidden = false;
     $banner.textContent = '지금은 새로 조회하지 못해 이전에 저장된 결과를 보여 드려요.';
@@ -78,35 +78,62 @@ function showError(e, retry) {
     <div class="state-actions">
       ${e.offerSample ? '<button class="btn" type="button" id="go-sample">샘플 데이터로 둘러보기</button>' : ''}
       ${notFound ? '' : '<button class="btn ghost" type="button" id="retry">다시 시도</button>'}
-      <a class="btn ${notFound && !e.offerSample ? '' : 'ghost'}" href="#/">예시 브랜드 보기</a>
+      <a class="btn ${notFound && !e.offerSample ? '' : 'ghost'}" href="/">예시 브랜드 보기</a>
     </div>
     ${notFound ? searchForm('err-q', '다른 이름으로 찾기') : ''}
   </section>`;
   const rt = document.getElementById('retry');
   if (rt) rt.onclick = retry;
   const gs = document.getElementById('go-sample');
-  if (gs) gs.onclick = () => { sessionStorage.setItem('sample', '1'); memo.clear(); MODE = null; location.hash = '#/'; route(); };
+  if (gs) gs.onclick = () => { sessionStorage.setItem('sample', '1'); memo.clear(); MODE = null; nav('/'); };
 }
 
 // ---------- router ----------
-function parseHash() {
-  const raw = location.hash.replace(/^#/, '') || '/';
-  const [path, query = ''] = raw.split('?');
-  return { parts: path.split('/').filter(Boolean).map(decodeURIComponent), q: new URLSearchParams(query) };
+// Real paths (/b/<id>, /vs/<a>/<b>, /weekly) so each screen is its own indexable URL; old #/ links still work.
+function legacyHash() {
+  if (!location.hash.startsWith('#/')) return false;
+  history.replaceState(null, '', location.hash.slice(1)); return true;
+}
+function parseRoute() {
+  return { parts: location.pathname.split('/').filter(Boolean).map(decodeURIComponent), q: new URLSearchParams(location.search) };
+}
+function nav(url, replace = false) {
+  history[replace ? 'replaceState' : 'pushState'](null, '', url);
+  route();
 }
 async function route() {
-  const { parts, q } = parseHash();
+  legacyHash();
+  const { parts, q } = parseRoute();
   const section = parts[0] === 'vs' ? 'vs' : parts[0] === 'weekly' ? 'weekly' : 'home';
   document.querySelectorAll('[data-nav]').forEach((a) => { if (a.dataset.nav === section) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   $topSearch.hidden = parts.length === 0;
   window.scrollTo(0, 0);
+  setMeta();
   if (parts[0] === 'search') return renderSearch(q.get('q') || '', q.get('for'));
   if (parts[0] === 'b' && parts[1]) return renderReport(parts[1], q.get('c') || '');
   if (parts[0] === 'vs') return parts[2] ? renderVs(parts[1], parts[2], q.get('c') || '') : renderVsPick(parts[1]);
   if (parts[0] === 'weekly') return renderWeekly(q.get('c') || '');
   return renderHome();
 }
-addEventListener('hashchange', route);
+addEventListener('hashchange', () => { if (legacyHash()) route(); });
+addEventListener('popstate', route);
+// In-app links navigate without a reload.
+document.addEventListener('click', (e) => {
+  const a = e.target.closest('a[href^="/"]');
+  if (!a || a.target || a.hasAttribute('download') || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  const href = a.getAttribute('href');
+  if (href.startsWith('/api/') || /\.[a-z0-9]+$/i.test(href.split('?')[0])) return;
+  e.preventDefault(); nav(href);
+});
+
+// Per-screen title, description and canonical (search engines render the app's JS).
+const BASE_TITLE = document.title, BASE_DESC = document.querySelector('meta[name="description"]')?.content || '';
+function setMeta(title, desc) {
+  document.title = title ? `${title} · AI 추천 성적표` : BASE_TITLE;
+  const d = document.querySelector('meta[name="description"]'); if (d) d.content = desc || BASE_DESC;
+  const c = document.querySelector('link[rel="canonical"]');
+  if (c) c.href = `https://${SITE}${location.pathname}${location.pathname.startsWith('/search') ? '' : location.search}`;
+}
 
 document.addEventListener('submit', (e) => {
   const form = e.target.closest('[data-search]');
@@ -116,7 +143,7 @@ document.addEventListener('submit', (e) => {
   if (!q) return;
   form.querySelector('input').blur();
   const forA = form.dataset.for;
-  location.hash = `#/search?q=${encodeURIComponent(q)}${forA ? `&for=${encodeURIComponent(forA)}` : ''}`;
+  nav(`/search?q=${encodeURIComponent(q)}${forA ? `&for=${encodeURIComponent(forA)}` : ''}`);
 });
 
 // ---------- shared bits ----------
@@ -163,11 +190,11 @@ async function renderHome() {
       <div class="preview" id="preview"><div class="card skeleton" style="height:360px"></div></div>
     </section>
     <section class="features" aria-label="기능">
-      <a class="feature" href="#/search?q="><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 20V10M12 20V4M19 20v-7"/></svg></span><b>AI 추천 성적표</b><span>AI 6곳의 최근 4주 추천 횟수, 12주 순위 흐름, 근거가 붙은 오늘 할 일</span></a>
-      <a class="feature" href="#/vs"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="8" cy="12" r="5"/><circle cx="16" cy="12" r="5"/></svg></span><b>경쟁사 맞대결</b><span>두 브랜드를 AI별·질문별·출처별로 나란히. AI는 누구를 더 자주 꼽을까</span></a>
-      <a class="feature" href="#/weekly"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg></span><b>주간 변동</b><span>이번 주 AI 추천 순위가 가장 많이 오르고 내린 브랜드</span></a>
+      <a class="feature" href="/search?q="><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 20V10M12 20V4M19 20v-7"/></svg></span><b>AI 추천 성적표</b><span>AI 6곳의 최근 4주 추천 횟수, 12주 순위 흐름, 근거가 붙은 오늘 할 일</span></a>
+      <a class="feature" href="/vs"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="8" cy="12" r="5"/><circle cx="16" cy="12" r="5"/></svg></span><b>경쟁사 맞대결</b><span>두 브랜드를 AI별·질문별·출처별로 나란히. AI는 누구를 더 자주 꼽을까</span></a>
+      <a class="feature" href="/weekly"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg></span><b>주간 변동</b><span>이번 주 AI 추천 순위가 가장 많이 오르고 내린 브랜드</span></a>
     </section>`;
-  $main.querySelector('.feature[href="#/search?q="]').onclick = (e) => { e.preventDefault(); document.getElementById('home-q').focus(); };
+  $main.querySelector('.feature[href="/search?q="]').onclick = (e) => { e.preventDefault(); document.getElementById('home-q').focus(); };
   let f;
   try { f = await api('featured'); } catch { document.getElementById('preview').innerHTML = ''; return; }
   showMode(f.mode, f.stale);
@@ -179,7 +206,7 @@ async function renderHome() {
       [fmt(st.categories), '개', '업종'],
     ].map(([n, u, l]) => `<div><dt>${l}</dt><dd><b class="num">${n}</b>${u}</dd></div>`).join('') + `<p class="hero-stats-note">${f.mode === 'sample' ? '샘플 데이터 기준(가상)' : `${st.week ? `${h(st.week)} 주간판 · ` : ''}출처: <a href="https://www.genrank.com" rel="noopener" target="_blank">GenRank.com</a>`}</p>`;
   }
-  document.getElementById('featured').innerHTML = f.items.map((x) => `<a class="chip" href="#/b/${encodeURIComponent(x.id)}">${h(x.name)} <small>${h(x.category)}</small></a>`).join('');
+  document.getElementById('featured').innerHTML = f.items.map((x) => `<a class="chip" href="/b/${encodeURIComponent(x.id)}">${h(x.name)} <small>${h(x.category)}</small></a>`).join('');
   if (!f.preview) { document.getElementById('preview').innerHTML = ''; return; }
   try {
     const r = await api('report', { id: f.preview });
@@ -192,7 +219,7 @@ async function renderHome() {
       <h3>${h(v.text)}</h3>
       <div class="eyebrow" style="margin-bottom:8px"><b>${h(ent.name)}</b>${focus ? `<span>${h(focus.name_ko)} ${focus.rank}위 / ${fmt(focus.total)}곳</span>` : ''}</div>
       ${surfaceBars(rows, ent.name, { rival: false, compact: true })}
-      <p style="margin:12px 0 0"><a class="btn small" href="#/b/${encodeURIComponent(ent.id)}">전체 진단 보기 →</a></p></div>`;
+      <p style="margin:12px 0 0"><a class="btn small" href="/b/${encodeURIComponent(ent.id)}">전체 진단 보기 →</a></p></div>`;
     growBars(document.getElementById('preview'));
   } catch { document.getElementById('preview').innerHTML = ''; }
 }
@@ -201,18 +228,18 @@ async function renderHome() {
 async function renderSearch(q, forA) {
   document.title = `"${q}" 검색 · AI 추천 성적표`;
   document.getElementById('top-q').value = q;
-  if (!q) { location.replace('#/'); return; }
+  if (!q) { nav('/', true); return; }
   $main.innerHTML = `<p class="loading" role="status">"${h(q)}" 찾는 중…</p>`;
   let res;
   try { res = await api('search', { q }); } catch (e) { return showError(e, () => renderSearch(q, forA)); }
   showMode(res.mode, res.stale);
   const list = (res.entities || []).filter((e) => e.id !== forA);
-  const target = (id) => (forA === '__pickA' ? `#/vs/${encodeURIComponent(id)}` : forA ? `#/vs/${encodeURIComponent(forA)}/${encodeURIComponent(id)}` : `#/b/${encodeURIComponent(id)}`);
+  const target = (id) => (forA === '__pickA' ? `/vs/${encodeURIComponent(id)}` : forA ? `/vs/${encodeURIComponent(forA)}/${encodeURIComponent(id)}` : `/b/${encodeURIComponent(id)}`);
   if (list.length === 1) { location.replace(target(list[0].id)); return; }
   if (!list.length) {
     $main.innerHTML = `<div class="empty fade-in"><h1 style="font-size:22px;color:var(--ink)">"${h(q)}"${josa(q, '은', '는').endsWith('은') ? '은' : '는'} 아직 GenRank.com 인덱스에 없어요</h1>
       <p>정식 이름이나 웹사이트 주소(예: example.com)로 다시 찾아보세요. 인덱스에 없다는 것 자체가, AI 추천 질문들에서 아직 이름이 나오지 않았다는 뜻일 수 있어요.</p>
-      <p><a class="btn ghost" href="#/">처음으로</a></p></div>`;
+      <p><a class="btn ghost" href="/">처음으로</a></p></div>`;
     return;
   }
   $main.innerHTML = `<div class="fade-in"><h1 style="font-size:24px;margin:0">"${h(q)}" 검색 결과 ${list.length}개</h1><p class="hint">${forA ? '비교할 브랜드를 고르세요.' : '진단할 브랜드를 고르세요.'}</p>
@@ -235,7 +262,6 @@ async function renderReport(id, wanted) {
   try { r = await api('report', wanted ? { id, category: wanted } : { id }); } catch (e) { return showError(e, () => renderReport(id, wanted)); }
   showMode(r.mode, r.stale);
   const ov = r.overview, ent = ov.entity, name = ent.name;
-  document.title = `${name} · AI 추천 성적표`;
   const focus = (ov.categories || []).find((c) => c.key === r.focus);
   const rows = surfaceRows(r.matrix, ent.id);
   const v = rows.length ? verdict(rows, name) : { tone: 'info', text: focus ? `${josa(name, '은', '는')} ${focus.name_ko} ${focus.total}곳 중 ${focus.rank}위예요` : `${josa(name, '은', '는')} 아직 순위가 매겨진 업종이 없어요` };
@@ -265,16 +291,17 @@ async function renderReport(id, wanted) {
     name: e.name, points: hs.byEntity.get(e.id) || [], strong: strongIds.includes(e.id), color: colors[strongIds.indexOf(e.id)] || 'var(--faint)',
   })).sort((a, b) => Number(a.strong) - Number(b.strong));
 
+  setMeta(`${name} AI 추천 성적`, `${name}${focus ? ` · ${focus.name_ko} ${focus.rank}위` : ''}: ${v.text}. ChatGPT·Gemini·Claude·네이버 AI별 추천 비율과 할 일. 출처: GenRank.com`);
   $main.innerHTML = `
   <section class="r-head fade-in" aria-labelledby="verdict">
     <div class="eyebrow"><b>${h(name)}</b>${focus ? `<span>${h(focus.name_ko)}</span>` : ''}${week ? `<span>${h(week)} 주간판</span>` : ''}<span class="pill ${v.tone}">${TONE[v.tone][0]} ${TONE[v.tone][1]}</span></div>
     <h1 id="verdict">${h(v.text)}</h1>
-    ${ranked.length > 1 ? `<div class="tabs" aria-label="업종 고르기">${ranked.map((c) => `<a class="tab" href="#/b/${encodeURIComponent(ent.id)}?c=${encodeURIComponent(c.key)}" aria-current="${c.key === r.focus}">${h(c.name_ko)} ${c.rank}위</a>`).join('')}</div>` : ''}
+    ${ranked.length > 1 ? `<div class="tabs" aria-label="업종 고르기">${ranked.map((c) => `<a class="tab" href="/b/${encodeURIComponent(ent.id)}?c=${encodeURIComponent(c.key)}" aria-current="${c.key === r.focus}">${h(c.name_ko)} ${c.rank}위</a>`).join('')}</div>` : ''}
     <div class="r-actions">
       <button class="btn small" type="button" id="card">공유 이미지 만들기</button>
       <button class="btn small ghost" type="button" id="share">요약 복사</button>
       <button class="btn small ghost" type="button" id="copylink">링크 복사</button>
-      ${rivals[0] ? `<a class="btn small ghost" href="#/vs/${encodeURIComponent(ent.id)}/${encodeURIComponent(rivals[0].id)}">${h(rivals[0].name)}와 맞대결 →</a>` : ''}
+      ${rivals[0] ? `<a class="btn small ghost" href="/vs/${encodeURIComponent(ent.id)}/${encodeURIComponent(rivals[0].id)}">${h(rivals[0].name)}와 맞대결 →</a>` : ''}
       ${grLink(ent, r.mode)}
     </div>
   </section>
@@ -331,11 +358,11 @@ async function renderReport(id, wanted) {
       <h2 id="h-rank">경쟁 구도</h2>
       <p class="desc">${h(r.rankings?.category?.name_ko || focus?.name_ko || '')} 순위 (${h(r.rankings?.week_start || '')} 주간판, 지난판 대비)</p>
       ${r.rankings ? `<div class="table-wrap"><table><thead><tr><th class="num">순위</th><th>변동</th><th>브랜드</th><th class="num">점수</th><th></th></tr></thead><tbody>
-        ${r.rankings.rankings.map((x) => { const c = rankChange(x); return `<tr class="${x.id === ent.id ? 'me' : ''}"><td class="num">${x.rank}</td><td><span class="chg ${c.dir}">${c.label}</span></td><td>${x.id === ent.id ? h(x.name) : `<a href="#/b/${encodeURIComponent(x.id)}">${h(x.name)}</a>`}</td><td class="num">${fmt(x.score)}</td><td>${x.id === ent.id ? '' : `<a class="linkish" href="#/vs/${encodeURIComponent(ent.id)}/${encodeURIComponent(x.id)}" aria-label="${h(x.name)}와 맞대결">비교</a>`}</td></tr>`; }).join('')}
+        ${r.rankings.rankings.map((x) => { const c = rankChange(x); return `<tr class="${x.id === ent.id ? 'me' : ''}"><td class="num">${x.rank}</td><td><span class="chg ${c.dir}">${c.label}</span></td><td>${x.id === ent.id ? h(x.name) : `<a href="/b/${encodeURIComponent(x.id)}">${h(x.name)}</a>`}</td><td class="num">${fmt(x.score)}</td><td>${x.id === ent.id ? '' : `<a class="linkish" href="/vs/${encodeURIComponent(ent.id)}/${encodeURIComponent(x.id)}" aria-label="${h(x.name)}와 맞대결">비교</a>`}</td></tr>`; }).join('')}
         ${!nb.me && focus ? `<tr class="me"><td class="num">${focus.rank}</td><td></td><td>${h(name)}</td><td class="num">${fmt(focus.score)}</td><td></td></tr>` : ''}
       </tbody></table></div>` : '<p class="empty">순위를 불러오지 못했어요.</p>'}
       ${(ov.co_mentions || []).length ? `<h3 style="font-size:15px;margin:18px 0 8px">같은 답변에 자주 함께 나온 브랜드</h3>
-        <div class="chips">${ov.co_mentions.slice(0, 8).map((c) => `<a class="chip" href="#/vs/${encodeURIComponent(ent.id)}/${encodeURIComponent(c.id)}">${h(c.name)} <small>${c.answers}회 · 비교</small></a>`).join('')}</div>` : ''}
+        <div class="chips">${ov.co_mentions.slice(0, 8).map((c) => `<a class="chip" href="/vs/${encodeURIComponent(ent.id)}/${encodeURIComponent(c.id)}">${h(c.name)} <small>${c.answers}회 · 비교</small></a>`).join('')}</div>` : ''}
     </section>
     <section class="card" aria-labelledby="h-src">
       <h2 id="h-src">AI가 참고하는 사이트</h2>
@@ -392,7 +419,7 @@ function howFor(a, r, name) {
     return u ? `<div class="how">AI가 인용한 이 사이트의 페이지 예: <a href="${h(u.url)}" target="_blank" rel="noopener nofollow">${h(u.title || u.url)}</a></div>` : '';
   }
   if (a.kind === 'question') return `<div class="how"><button class="linkish" type="button" data-goto-q="${h(a.slug)}">이 질문의 AI 답변 보기 ↓</button></div>`;
-  if (a.kind === 'rival') return `<div class="how"><a class="linkish" href="#/vs/${encodeURIComponent(r.overview.entity.id)}/${encodeURIComponent(neighbours(r.rankings, r.overview.entity.id).above?.id || '')}">맞대결로 차이 보기 →</a></div>`;
+  if (a.kind === 'rival') return `<div class="how"><a class="linkish" href="/vs/${encodeURIComponent(r.overview.entity.id)}/${encodeURIComponent(neighbours(r.rankings, r.overview.entity.id).above?.id || '')}">맞대결로 차이 보기 →</a></div>`;
   return '';
 }
 
@@ -444,13 +471,13 @@ async function renderVsPick(a) {
       <h1 style="font-size:var(--fs-3xl);margin:0 0 8px">AI는 누구를 더 자주 추천할까?</h1>
       <p class="lead">두 브랜드를 AI별 언급, 12주 순위 흐름, 질문별 포함률, 인용 출처로 나란히 비교해요.</p>
       ${searchForm('vs-q', '첫 번째 브랜드 이름', '')}
-      ${f?.vsExample ? `<p class="hint" style="margin-top:18px">예시: <a href="#/vs/${encodeURIComponent(f.vsExample[0].id)}/${encodeURIComponent(f.vsExample[1].id)}">${h(f.vsExample[0].name)} vs ${h(f.vsExample[1].name)}</a></p>` : ''}
+      ${f?.vsExample ? `<p class="hint" style="margin-top:18px">예시: <a href="/vs/${encodeURIComponent(f.vsExample[0].id)}/${encodeURIComponent(f.vsExample[1].id)}">${h(f.vsExample[0].name)} vs ${h(f.vsExample[1].name)}</a></p>` : ''}
     </section>`;
     // first brand search goes to a report-free picker: reuse search, then come back here with the id
     $main.querySelector('[data-search]').addEventListener('submit', (e) => {
       e.stopImmediatePropagation(); e.preventDefault();
       const q = new FormData(e.target).get('q')?.toString().trim();
-      if (q) location.hash = `#/search?q=${encodeURIComponent(q)}&for=__pickA`;
+      if (q) nav(`/search?q=${encodeURIComponent(q)}&for=__pickA`);
     }, true);
     return;
   }
@@ -464,7 +491,7 @@ async function renderVsPick(a) {
   $main.innerHTML = `<section class="fade-in" style="max-width:760px;margin:0 auto">
     <h1 style="font-size:var(--fs-3xl);margin:0 0 6px">${h(ent.name)}와 누구를 비교할까요?</h1>
     <p class="lead">같은 업종 상위 브랜드와 같은 답변에 자주 함께 나온 브랜드예요.</p>
-    <div class="chips" style="margin-bottom:20px">${cands.map((c) => `<a class="chip" href="#/vs/${encodeURIComponent(ent.id)}/${encodeURIComponent(c.id)}">${h(c.name)}${c.rank ? ` <small>${c.rank}위</small>` : c.answers ? ` <small>함께 ${c.answers}회</small>` : ''}</a>`).join('')}</div>
+    <div class="chips" style="margin-bottom:20px">${cands.map((c) => `<a class="chip" href="/vs/${encodeURIComponent(ent.id)}/${encodeURIComponent(c.id)}">${h(c.name)}${c.rank ? ` <small>${c.rank}위</small>` : c.answers ? ` <small>함께 ${c.answers}회</small>` : ''}</a>`).join('')}</div>
     ${searchForm('vs-q2', '다른 브랜드 직접 찾기', ent.id)}
   </section>`;
 }
@@ -475,9 +502,8 @@ async function renderVs(a, b, wanted) {
   try { r = await api('vs', wanted ? { a, b, category: wanted } : { a, b }); } catch (e) { return showError(e, () => renderVs(a, b, wanted)); }
   showMode(r.mode, r.stale);
   const A = r.a.entity, B = r.b.entity;
-  document.title = `${A.name} vs ${B.name} · AI 추천 맞대결`;
   if (!r.focus) {
-    $main.innerHTML = `<div class="empty fade-in"><h1 style="font-size:22px;color:var(--ink)">${h(A.name)}와 ${h(B.name)}는 같은 업종 순위에 함께 있지 않아요</h1><p>같은 업종에서 순위가 매겨진 브랜드끼리 비교할 수 있어요.</p><p><a class="btn ghost" href="#/vs/${encodeURIComponent(A.id)}">다른 상대 고르기</a></p></div>`;
+    $main.innerHTML = `<div class="empty fade-in"><h1 style="font-size:22px;color:var(--ink)">${h(A.name)}와 ${h(B.name)}는 같은 업종 순위에 함께 있지 않아요</h1><p>같은 업종에서 순위가 매겨진 브랜드끼리 비교할 수 있어요.</p><p><a class="btn ghost" href="/vs/${encodeURIComponent(A.id)}">다른 상대 고르기</a></p></div>`;
     return;
   }
   const catA = r.a.categories.find((c) => c.key === r.focus), catB = r.b.categories.find((c) => c.key === r.focus);
@@ -501,19 +527,20 @@ async function renderVs(a, b, wanted) {
   const tabs = (r.shared || []).slice(0, 6);
   const shareUrl = location.href;
 
+  setMeta(`${A.name} vs ${B.name} AI 추천 맞대결`, `${vv.text}. AI별·질문별·인용 출처별 비교. 출처: GenRank.com`);
   $main.innerHTML = `
   <div class="eyebrow fade-in" style="margin-bottom:8px"><span>AI 추천 맞대결</span><span>${h(catA?.name_ko || '')}</span><span>최근 4주</span></div>
   <h1 class="fade-in" style="font-size:var(--fs-3xl);margin:0 0 14px;line-height:1.25">${h(vv.text)}</h1>
-  ${tabs.length > 1 ? `<div class="tabs" style="margin-bottom:14px">${tabs.map((c) => `<a class="tab" href="#/vs/${encodeURIComponent(A.id)}/${encodeURIComponent(B.id)}?c=${encodeURIComponent(c.key)}" aria-current="${c.key === r.focus}">${h(c.name_ko)}</a>`).join('')}</div>` : ''}
+  ${tabs.length > 1 ? `<div class="tabs" style="margin-bottom:14px">${tabs.map((c) => `<a class="tab" href="/vs/${encodeURIComponent(A.id)}/${encodeURIComponent(B.id)}?c=${encodeURIComponent(c.key)}" aria-current="${c.key === r.focus}">${h(c.name_ko)}</a>`).join('')}</div>` : ''}
   <section class="vs-head fade-in">
-    <div class="vs-side a"><div class="nm">${h(A.name)}</div><div class="meta">${h(catA?.name_ko || '')} ${catA?.rank ?? '–'}위 / ${fmt(catA?.total)}곳</div><div class="big">${vv.aw}<small style="font-size:15px;color:var(--muted)"> AI 우세</small></div><a class="linkish" href="#/b/${encodeURIComponent(A.id)}">성적표 보기</a>${grLink(A, r.mode, ' · GenRank.com ↗', 'linkish')}</div>
+    <div class="vs-side a"><div class="nm">${h(A.name)}</div><div class="meta">${h(catA?.name_ko || '')} ${catA?.rank ?? '–'}위 / ${fmt(catA?.total)}곳</div><div class="big">${vv.aw}<small style="font-size:15px;color:var(--muted)"> AI 우세</small></div><a class="linkish" href="/b/${encodeURIComponent(A.id)}">성적표 보기</a>${grLink(A, r.mode, ' · GenRank.com ↗', 'linkish')}</div>
     <div class="vs-badge" aria-hidden="true">VS</div>
-    <div class="vs-side b"><div class="nm">${h(B.name)}</div><div class="meta">${h(catB?.name_ko || '')} ${catB?.rank ?? '–'}위 / ${fmt(catB?.total)}곳</div><div class="big">${vv.bw}<small style="font-size:15px;color:var(--muted)"> AI 우세</small></div><a class="linkish" href="#/b/${encodeURIComponent(B.id)}">성적표 보기</a>${grLink(B, r.mode, ' · GenRank.com ↗', 'linkish')}</div>
+    <div class="vs-side b"><div class="nm">${h(B.name)}</div><div class="meta">${h(catB?.name_ko || '')} ${catB?.rank ?? '–'}위 / ${fmt(catB?.total)}곳</div><div class="big">${vv.bw}<small style="font-size:15px;color:var(--muted)"> AI 우세</small></div><a class="linkish" href="/b/${encodeURIComponent(B.id)}">성적표 보기</a>${grLink(B, r.mode, ' · GenRank.com ↗', 'linkish')}</div>
   </section>
   <div class="r-actions" style="margin-bottom:16px">
     <button class="btn small" type="button" id="card">공유 이미지 만들기</button>
     <button class="btn small ghost" type="button" id="copylink">링크 복사</button>
-    <a class="btn small ghost" href="#/vs/${encodeURIComponent(B.id)}/${encodeURIComponent(A.id)}">⇄ 좌우 바꾸기</a>
+    <a class="btn small ghost" href="/vs/${encodeURIComponent(B.id)}/${encodeURIComponent(A.id)}">⇄ 좌우 바꾸기</a>
   </div>
   <div class="grid g2 vs-top">
     <section class="card"><h2>AI별 언급률</h2><p class="desc">${h(catA?.name_ko || '')} 질문에 AI마다 답한 횟수 중 언급 비율 (4주, 앱 계산)</p>
@@ -541,7 +568,6 @@ async function renderVs(a, b, wanted) {
 
 // ---------- weekly ----------
 async function renderWeekly(cat) {
-  document.title = '주간 변동 · AI 추천 성적표';
   $main.innerHTML = `<div class="skeleton" style="height:44px;width:60%"></div><div class="grid g2" style="margin-top:16px"><div class="card skeleton" style="height:320px"></div><div class="card skeleton" style="height:320px"></div></div>`;
   let r;
   try { r = await api('weekly', cat ? { category: cat } : {}); } catch (e) { return showError(e, () => renderWeekly(cat)); }
@@ -556,8 +582,9 @@ async function renderWeekly(cat) {
     .map((e) => ({ name: e.name, points: hs.byEntity.get(e.id) || [], strong: e.current_rank <= 3, color: colors[e.current_rank - 1] || 'var(--faint)' }))
     .sort((a, b) => Number(a.strong) - Number(b.strong));
   const top = mv.up[0];
+  setMeta('이번 주 AI 추천 순위 변동', `${top ? `이번 주 가장 크게 오른 곳은 ${top.category.name_ko}의 ${top.name}(▲${top.delta}). ` : ''}업종별 AI 추천 순위 레이스. 출처: GenRank.com`);
   const moverList = (list, kind) => list.length ? list.map((x) => `<div class="mover"><div class="big ${kind === 'up' ? 'delta up' : kind === 'down' ? 'delta down' : ''}">${kind === 'up' ? `▲${x.delta}` : kind === 'down' ? `▼${-x.delta}` : 'NEW'}</div>
-    <div style="flex:1;min-width:0"><div class="nm"><a href="#/b/${encodeURIComponent(x.id)}" style="color:inherit">${h(x.name)}</a></div><div class="sub">${h(x.category.name_ko)} ${x.previous_rank ? `${x.previous_rank}위 → ` : ''}${x.rank}위</div></div></div>`).join('') : '<p class="empty">없음</p>';
+    <div style="flex:1;min-width:0"><div class="nm"><a href="/b/${encodeURIComponent(x.id)}" style="color:inherit">${h(x.name)}</a></div><div class="sub">${h(x.category.name_ko)} ${x.previous_rank ? `${x.previous_rank}위 → ` : ''}${x.rank}위</div></div></div>`).join('') : '<p class="empty">없음</p>';
   $main.innerHTML = `
   <div class="eyebrow fade-in"><span>주간 변동</span><span>${h(week)} 주간판 vs 지난판</span><span>${boards.length}개 업종</span></div>
   <h1 class="fade-in" style="font-size:var(--fs-3xl);margin:6px 0 16px;line-height:1.25">${top ? `이번 주 가장 크게 오른 곳은 ${h(top.category.name_ko)}의 ${h(top.name)} (▲${top.delta})` : '이번 주 순위 변동'}</h1>
@@ -568,11 +595,11 @@ async function renderWeekly(cat) {
   <section class="card" style="margin-top:16px">
     <div class="section-title"><h2>${h(focusBoard?.category?.name_ko || '')} 순위 레이스 · ${hs.weeks.length}주</h2></div>
     <p class="desc">현재 상위 10개 브랜드의 주간 순위. 1~3위는 색으로 표시</p>
-    <div class="tabs" style="margin-bottom:12px">${boards.map((b) => `<a class="tab" href="#/weekly?c=${encodeURIComponent(b.category.key)}" aria-current="${b.category.key === r.focus}">${h(b.category.name_ko)}</a>`).join('')}</div>
+    <div class="tabs" style="margin-bottom:12px">${boards.map((b) => `<a class="tab" href="/weekly?c=${encodeURIComponent(b.category.key)}" aria-current="${b.category.key === r.focus}">${h(b.category.name_ko)}</a>`).join('')}</div>
     ${r.history ? rankLines({ weeks: hs.weeks, series, height: 300, width: chartW(960), label: '순위 레이스' }) : '<p class="empty">이 업종의 순위 흐름은 아직 준비되지 않았어요.</p>'}
   </section>
   <section class="boards" style="margin-top:16px">${boards.map((b) => `<div class="card"><h2 style="font-size:17px">${h(b.category.name_ko)}</h2><p class="desc">${h(b.week_start)} · ${fmt(b.total)}곳</p>
-    <table><tbody>${b.rankings.slice(0, 8).map((x) => { const c = rankChange(x); return `<tr><td class="num" style="width:28px">${x.rank}</td><td><a href="#/b/${encodeURIComponent(x.id)}">${h(x.name)}</a></td><td class="num"><span class="chg ${c.dir}">${c.label}</span></td></tr>`; }).join('')}</tbody></table></div>`).join('')}</section>`;
+    <table><tbody>${b.rankings.slice(0, 8).map((x) => { const c = rankChange(x); return `<tr><td class="num" style="width:28px">${x.rank}</td><td><a href="/b/${encodeURIComponent(x.id)}">${h(x.name)}</a></td><td class="num"><span class="chg ${c.dir}">${c.label}</span></td></tr>`; }).join('')}</tbody></table></div>`).join('')}</section>`;
 }
 
 route();

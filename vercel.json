@@ -19,5 +19,15 @@
         }
       ]
     }
+  ],
+  "rewrites": [
+    {
+      "source": "/(b|vs|weekly|search)",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/(b|vs|weekly|search)/(.*)",
+      "destination": "/index.html"
+    }
   ]
 }

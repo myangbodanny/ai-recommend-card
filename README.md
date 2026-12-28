@@ -18,8 +18,8 @@
 | 경쟁 구도 | `/categories/{key}/rankings`, overview `co_mentions` | 이번 주 순위와 지난주 대비 변동, 같은 답변에 함께 나온 브랜드 |
 | AI가 참고하는 사이트 | `/categories/{key}/citations`, overview `sources` | 업종 전체 답변과 우리 언급 답변에서 각 사이트가 인용된 비율 비교 |
 | 순위 흐름 | `/categories/{key}/history?entity=` | 최근 10~12주 업종 순위 선 그래프, 우리와 경쟁사 강조 |
-| 경쟁사 맞대결 (`#/vs`) | overview ×2, matrix `pin=a&pin=b`, history, `/entities/{id}/history` | AI별 언급률 덤벨, 순위 흐름, 질문별 포함률, 한쪽에만 인용된 사이트, VS 공유 이미지 |
-| 주간 변동 (`#/weekly`) | `/categories/{key}/rankings` ×5, history | 5개 업종에서 가장 많이 오르고 내린 브랜드, 업종별 순위 레이스 |
+| 경쟁사 맞대결 (`/vs`) | overview ×2, matrix `pin=a&pin=b`, history, `/entities/{id}/history` | AI별 언급률 덤벨, 순위 흐름, 질문별 포함률, 한쪽에만 인용된 사이트, VS 공유 이미지 |
+| 주간 변동 (`/weekly`) | `/categories/{key}/rankings` ×5, history | 5개 업종에서 가장 많이 오르고 내린 브랜드, 업종별 순위 레이스 |
 | 첫 화면 | `/categories` | 측정 규모(AI 6곳·질문 수·업종 수), 예시 브랜드 |
 
 GenRank.com 데이터가 없으면 이 앱은 보여 줄 것이 없습니다. 판정 문장, 비율, 할 일은 모두 위 응답의 횟수에서 계산합니다.
