@@ -36,7 +36,7 @@ AI 추천 성적표 — ChatGPT·네이버 AI는 우리 브랜드를 추천할�
 
 [핵심 기능] ① 성적표: 업종 순위와 12주 흐름, AI별 성적, 근거가 붙은 오늘 할 일, 질문별 AI 답변 원문(우리 이름 강조), AI가 인용한 사이트. ② 맞대결: 두 브랜드를 AI별·질문별·출처별로 비교. ③ 주간 변동: 업종별 이번 주 크게 오르내린 브랜드.
 
-[디자인과 만듦새] 시스템 글꼴과 직접 그린 SVG 차트를 씁니다. 모바일(390px), 다크 모드, 키보드 조작, 화면낭독기용 차트 요약을 지원합니다. 결과 없음·한도 초과·일부 실패를 각각 다르게 안내합니다. 자동 테스트 39개가 있습니다.
+[디자인과 만듦새] 시스템 글꼴과 직접 그린 SVG 차트를 씁니다. 모바일(390px), 다크 모드, 키보드 조작, 화면낭독기용 차트 요약을 지원합니다. 결과 없음·한도 초과·일부 실패를 각각 다르게 안내합니다. 자동 테스트 42개가 있습니다.
 
 [검색 노출] 성적표·맞대결·주간 변동이 각각 고유 주소(/b/브랜드, /vs/A/B, /weekly)를 갖고, 화면마다 제목·설명·canonical을 결론 문장으로 바꿉니다. sitemap.xml, robots.txt, Open Graph 이미지, 구조화 데이터를 넣었고 색인을 막지 않습니다.
 
@@ -106,4 +106,4 @@ AI는 우리 브랜드를 추천하고 있을까? 80초 시연 영상
 `entities/search`, `entities/{id}/overview`, `entities/{id}/history`, `categories`, `categories/{key}/matrix`(`pin`), `categories/{key}/rankings`, `categories/{key}/citations`, `categories/{key}/history`, `questions/{slug}/results`.
 
 ### 기술 스택
-Node.js 20+ (외부 의존성 0), 바닐라 HTML/CSS/JS, 직접 그린 SVG 차트와 canvas 공유 이미지, Vercel 서버리스 함수. 시스템 글꼴만 쓰고 외부 CDN·스크립트가 없습니다. 테스트 `node --test` 39개. 디자인 기준 `docs/DESIGN.md`.
+Node.js 20+ (외부 의존성 0), 바닐라 HTML/CSS/JS, 직접 그린 SVG 차트와 canvas 공유 이미지, Vercel 서버리스 함수. 시스템 글꼴만 쓰고 외부 CDN·스크립트가 없습니다. 테스트 `node --test` 42개. 디자인 기준 `docs/DESIGN.md`.
