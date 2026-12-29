@@ -175,8 +175,8 @@ export function highlightAnswer(text, names) {
 }
 
 /** Plain-text summary for sharing. */
-export function shareText({ name, category, rank, total, verdictText, url, week }) {
-  return [`[AI 추천 성적표] ${name}`, verdictText, rank ? `${category} ${total}곳 중 ${rank}위 (${week} 주간판)` : null, url, '출처: GenRank.com (Source: GenRank.com)'].filter(Boolean).join('\n');
+export function shareText({ name, category, rank, total, verdictText, url, week, invite }) {
+  return [`[AI 추천 성적표] ${name}`, verdictText, rank ? `${category} ${total}곳 중 ${rank}위 (${week} 주간판)` : null, url, invite ? `우리 브랜드도 무료로 진단해 보기 → ${invite}` : null, '출처: GenRank.com (Source: GenRank.com)'].filter(Boolean).join('\n');
 }
 
 /** A vs B per surface from a matrix with both pinned. */
@@ -224,4 +224,72 @@ export function movers(boards, n = 6) {
     down: all.filter((x) => x.delta < 0).sort((a, b) => a.delta - b.delta || a.rank - b.rank).slice(0, n),
     fresh: all.filter((x) => x.delta === null).sort((a, b) => a.rank - b.rank).slice(0, n),
   };
+}
+
+/**
+ * Brands the AIs named instead of us: for each other brand in the matrix, per AI, how many more
+ * times it was mentioned than we were (scaled to our trial count), summed. Top n by that total.
+ */
+export function insteadOfUs(matrix, entityId, n = 3) {
+  if (!matrix?.rows?.length || !matrix.surfaces?.length) return [];
+  const me = matrix.rows.find((r) => r.id === entityId) || matrix.rows.find((r) => r.pinned);
+  if (!me) return [];
+  const cellOf = (row, s, i) => row.cells.find((c) => c.model_id === s.model_id) || row.cells[i] || { trials: 0, mentions: 0 };
+  return matrix.rows.filter((r) => r.id !== me.id).map((r) => {
+    const per = matrix.surfaces.map((s, i) => {
+      const a = cellOf(me, s, i), b = cellOf(r, s, i);
+      const ra = rate(a.mentions, a.trials) ?? 0, rb = rate(b.mentions, b.trials);
+      const extra = rb === null ? 0 : Math.max(0, Math.round((rb - ra) * (a.trials || b.trials)));
+      return { model_id: s.model_id, name: serviceName(s.model_id, s.name), us: ra, them: rb, extra };
+    });
+    const ahead = per.filter((p) => p.extra > 0);
+    const top = ahead.slice().sort((x, y) => y.them - y.us - (x.them - x.us))[0] || null;
+    return { id: r.id, name: r.name, rank: r.rank, extra: ahead.reduce((t, p) => t + p.extra, 0), aheadOn: ahead.length, of: per.length, top };
+  }).filter((x) => x.extra > 0).sort((a, b) => b.extra - a.extra || (a.rank || 1e9) - (b.rank || 1e9)).slice(0, n);
+}
+
+/** Page title/description for a report — shared by the browser (setMeta) and the server (link previews). */
+export function reportMeta(r, id) {
+  const ov = r?.overview, ent = ov?.entity;
+  if (!ent) return null;
+  const name = ent.name, focus = (ov.categories || []).find((c) => c.key === r.focus);
+  const rows = surfaceRows(r.matrix, ent.id || id);
+  const v = rows.length ? verdict(rows, name).text : focus ? `${josa(name, '은', '는')} ${focus.name_ko} ${focus.total}곳 중 ${focus.rank}위예요` : `${josa(name, '은', '는')} 아직 순위가 매겨진 업종이 없어요`;
+  return { title: `${name} AI 추천 성적`, desc: `${name}${focus ? ` · ${focus.name_ko} ${focus.rank}위` : ''}: ${v}. ChatGPT·Gemini·Claude·네이버 AI별 추천 비율과 할 일. 출처: GenRank.com` };
+}
+
+export function vsMeta(r) {
+  const A = r?.a?.entity, B = r?.b?.entity;
+  if (!A || !B) return null;
+  const vv = vsVerdict(vsRows(r.matrix, A.id, B.id), A.name, B.name);
+  return { title: `${A.name} vs ${B.name} AI 추천 맞대결`, desc: `${vv.text}. AI별·질문별·인용 출처별 비교. 출처: GenRank.com` };
+}
+
+/** "If 10 customers asked an AI": overall mention rate (all AIs pooled) for us and the most-named other brand, as people out of 10. */
+export function outOfTen(matrix, entityId) {
+  if (!matrix?.rows?.length || !matrix.surfaces?.length) return null;
+  const me = matrix.rows.find((r) => r.id === entityId) || matrix.rows.find((r) => r.pinned);
+  if (!me) return null;
+  const pooled = (row) => {
+    const t = row.cells.reduce((a, c) => a + (c.trials || 0), 0), m = row.cells.reduce((a, c) => a + (c.mentions || 0), 0);
+    const r = rate(m, t);
+    return { id: row.id, name: row.name, rank: row.rank, trials: t, rate: r, of10: r === null ? null : Math.round(r * 10) };
+  };
+  const us = pooled(me);
+  if (!us.trials) return null;
+  const top = matrix.rows.filter((r) => r.id !== me.id).map(pooled).filter((x) => x.rate !== null)
+    .sort((a, b) => b.rate - a.rate || (a.rank || 1e9) - (b.rank || 1e9))[0] || null;
+  return { us, top, ais: matrix.surfaces.length };
+}
+
+/** Head-to-head version of outOfTen: both brands' pooled mention rate as people out of 10. Null unless both were measured. */
+export function vsOutOfTen(matrix, aId, bId) {
+  const rows = vsRows(matrix, aId, bId);
+  if (!rows.length) return null;
+  const side = (k) => {
+    const t = rows.reduce((s, r) => s + r.trials, 0), m = rows.reduce((s, r) => s + r[k], 0), r = rate(m, t);
+    return r === null ? null : { rate: r, of10: Math.round(r * 10) };
+  };
+  const a = side('am'), b = side('bm');
+  return a && b ? { a, b } : null;
 }

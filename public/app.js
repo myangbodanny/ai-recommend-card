@@ -1,6 +1,6 @@
 import {
   surfaceRows, verdict, neighbours, rankChange, sourceTable, topDomainsFor, actions, highlightAnswer,
-  shareText, pct, unitRate, josa, TYPE_KO, serviceName, vsRows, vsVerdict, rankJourney, movers,
+  shareText, pct, unitRate, josa, TYPE_KO, serviceName, vsRows, vsVerdict, rankJourney, movers, insteadOfUs, reportMeta, vsMeta, outOfTen, vsOutOfTen,
 } from './insights.js';
 import { rankLines, dumbbell, spark, historySeries } from './js/charts.js';
 import { shareCard } from './js/share.js';
@@ -127,7 +127,9 @@ document.addEventListener('click', (e) => {
 });
 
 // Per-screen title, description and canonical (search engines render the app's JS).
-const BASE_TITLE = document.title, BASE_DESC = document.querySelector('meta[name="description"]')?.content || '';
+// Fixed defaults: the server may have injected a brand's title/description for link previews.
+const BASE_TITLE = 'AI 추천 성적표 · ChatGPT·Gemini·네이버 AI는 우리를 추천할까?';
+const BASE_DESC = 'ChatGPT, Gemini, Claude, Google AI, 네이버 AI가 우리 브랜드를 얼마나 추천하는지, 경쟁사와 무엇이 다른지, 다음에 무엇을 하면 되는지. GenRank.com 데이터로 1분 진단.';
 function setMeta(title, desc) {
   document.title = title ? `${title} · AI 추천 성적표` : BASE_TITLE;
   const d = document.querySelector('meta[name="description"]'); if (d) d.content = desc || BASE_DESC;
@@ -180,10 +182,18 @@ async function renderHome() {
   $main.innerHTML = `
     <section class="hero">
       <div>
+        <p class="why"><span class="why-dot" aria-hidden="true"></span>손님은 이제 검색창 대신 AI에게 “어디가 좋아?”라고 묻습니다</p>
         <h1>AI는 우리 브랜드를<br><em>추천하고 있을까?</em></h1>
-        <p class="lead">ChatGPT·Gemini·Claude·Google AI·네이버 AI에 사람들이 실제로 묻는 질문을 GenRank.com이 매주 측정합니다. 그 데이터로 AI별 추천 성적, 경쟁사와의 차이, 다음에 할 일을 보여 드려요.</p>
+        <p class="lead">AI 답변에 이름이 안 나오면 손님의 후보에서 빠집니다. GenRank.com이 매주 ChatGPT·<wbr>Gemini·<wbr>Claude·<wbr>Google AI·<wbr>네이버 AI에 묻는 실제 질문으로, 우리 브랜드의 AI별 추천 성적과 다음에 할 일을 보여 드려요.</p>
         ${searchForm('home-q', '브랜드 이름 또는 웹사이트')}
-        <p class="hint">회원가입 없이 바로 볼 수 있어요.</p>
+        <div class="who" aria-labelledby="who-h">
+          <p class="who-h" id="who-h">이런 분이 써요 <span>· 회원가입 없이 예시로 바로 확인</span></p>
+          <ul class="who-list">
+            <li><a href="/search?q=" data-who="report"><span class="who-role">가게·병원 사장님</span><b>AI가 우리 가게를 손님에게 말해 줄까?</b><span class="who-go">예시 성적표 →</span></a></li>
+            <li><a href="/vs" data-who="vs"><span class="who-role">브랜드 마케터</span><b>경쟁사보다 어느 AI에서 밀릴까?</b><span class="who-go">예시 맞대결 →</span></a></li>
+            <li><a href="/weekly" data-who="weekly"><span class="who-role">대행사·기획자</span><b>이번 주 업종 AI 순위는 어떻게 바뀌었나?</b><span class="who-go">주간 변동 →</span></a></li>
+          </ul>
+        </div>
         <dl class="hero-stats" id="hero-stats" aria-label="GenRank.com 측정 규모"></dl>
         <div class="chips" id="featured" style="margin-top:14px"></div>
       </div>
@@ -195,6 +205,7 @@ async function renderHome() {
       <a class="feature" href="/weekly"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg></span><b>주간 변동</b><span>이번 주 AI 추천 순위가 가장 많이 오르고 내린 브랜드</span></a>
     </section>`;
   $main.querySelector('.feature[href="/search?q="]').onclick = (e) => { e.preventDefault(); document.getElementById('home-q').focus(); };
+  $main.querySelector('[data-who="report"]').onclick = (e) => { if (e.currentTarget.getAttribute('href') === '/search?q=') { e.preventDefault(); document.getElementById('home-q').focus(); } };
   let f;
   try { f = await api('featured'); } catch { document.getElementById('preview').innerHTML = ''; return; }
   showMode(f.mode, f.stale);
@@ -206,6 +217,9 @@ async function renderHome() {
       [fmt(st.categories), '개', '업종'],
     ].map(([n, u, l]) => `<div><dt>${l}</dt><dd><b class="num">${n}</b>${u}</dd></div>`).join('') + `<p class="hero-stats-note">${f.mode === 'sample' ? '샘플 데이터 기준(가상)' : `${st.week ? `${h(st.week)} 주간판 · ` : ''}출처: <a href="https://www.genrank.com" rel="noopener" target="_blank">GenRank.com</a>`}</p>`;
   }
+  const who = (k, href) => { const a = $main.querySelector(`[data-who="${k}"]`); if (a && href) a.setAttribute('href', href); };
+  who('report', f.preview && `/b/${encodeURIComponent(f.preview)}`);
+  who('vs', f.vsExample?.length === 2 && `/vs/${f.vsExample.map((x) => encodeURIComponent(x.id)).join('/')}`);
   document.getElementById('featured').innerHTML = f.items.map((x) => `<a class="chip" href="/b/${encodeURIComponent(x.id)}">${h(x.name)} <small>${h(x.category)}</small></a>`).join('');
   if (!f.preview) { document.getElementById('preview').innerHTML = ''; return; }
   try {
@@ -256,6 +270,24 @@ const skeleton = () => `<div class="r-head"><div class="skeleton" style="height:
   <div class="grid g2"><div class="card skeleton" style="height:380px"></div><div class="card skeleton" style="height:380px"></div></div>
   <p class="sr-only" role="status">진단을 만드는 중이에요</p>`;
 
+const PERSON = '<svg viewBox="0 0 12 16" aria-hidden="true"><circle cx="6" cy="4" r="3.2"/><path d="M.8 16c0-3.6 2.3-6.4 5.2-6.4s5.2 2.8 5.2 6.4z"/></svg>';
+function tenRow(x, cls, label) {
+  const n = x.of10 ?? 0, under = !n && x.rate > 0;
+  return `<div class="ten-row ${cls}"><div class="ten-name">${label}</div>
+    <div class="ten-people" role="img" aria-label="10명 중 ${n}명">${Array.from({ length: 10 }, (_, i) => `<i class="${i < n ? 'on' : ''}">${PERSON}</i>`).join('')}</div>
+    <div class="ten-n"><b>${n}</b>명${under ? '<small>1명 미만</small>' : ''}</div></div>`;
+}
+function tenCard(t, name, cat) {
+  const gap = t.top ? (t.top.of10 ?? 0) - (t.us.of10 ?? 0) : 0;
+  const pill = t.top && gap === 0 ? '<span class="pill good">✓ 1위와 같아요</span>' : !t.top || gap < 0 ? '<span class="pill good">✓ 가장 많이 들려요</span>' : `<span class="pill warn">! ${gap}명 차이</span>`;
+  return `<section class="card ten fade-in" aria-labelledby="h-ten">
+    <div class="section-title"><h2 id="h-ten">손님 10명이 AI에게 물으면</h2>${pill}</div>
+    <p class="desc">“${h(cat || '이 업종')} 추천해 줘”라고 물은 손님 중 답변에서 이름을 듣는 사람 수예요. 최근 4주 AI ${t.ais}곳 답변 ${fmt(t.us.trials)}번을 합쳐 환산 · 앱 계산</p>
+    ${tenRow(t.us, 'us', `<b>${h(name)}</b>`)}
+    ${t.top ? tenRow(t.top, 'them', `<a href="/b/${encodeURIComponent(t.top.id)}"><b>${h(t.top.name)}</b></a><small>${t.top.rate > t.us.rate ? '가장 많이 들리는 곳' : `${h(name)} 다음으로 많이 들리는 곳`}${t.top.rank ? ` · ${t.top.rank}위` : ''}</small>`) : ''}
+  </section>`;
+}
+
 async function renderReport(id, wanted) {
   $main.innerHTML = skeleton();
   let r;
@@ -266,6 +298,9 @@ async function renderReport(id, wanted) {
   const rows = surfaceRows(r.matrix, ent.id);
   const v = rows.length ? verdict(rows, name) : { tone: 'info', text: focus ? `${josa(name, '은', '는')} ${focus.name_ko} ${focus.total}곳 중 ${focus.rank}위예요` : `${josa(name, '은', '는')} 아직 순위가 매겨진 업종이 없어요` };
   const nb = neighbours(r.rankings, ent.id);
+  const instead = insteadOfUs(r.matrix, ent.id);
+  const maxExtra = Math.max(1, ...instead.map((x) => x.extra));
+  const ten = outOfTen(r.matrix, ent.id);
   const sources = sourceTable(r.citations, ov.sources, ent.score_summary?.mentions_4w);
   const todo = actions({ name, rows, sources, questions: ov.questions, site: ent.site, neighbour: nb });
   const surfaceName = Object.fromEntries((r.matrix?.surfaces || []).map((s) => [s.model_id, serviceName(s.model_id, s.name)]));
@@ -282,6 +317,8 @@ async function renderReport(id, wanted) {
   const prev = nb.me?.previous_rank;
   const rivals = [nb.above, (r.rankings?.rankings || []).find((x) => x.rank === (nb.me?.rank ?? 0) + 1), ...(ov.co_mentions || []).slice(0, 4)]
     .filter((x, i, arr) => x && x.id !== ent.id && arr.findIndex((y) => y && y.id === x.id) === i).slice(0, 4);
+  const nextRival = instead[0] ? { id: instead[0].id, name: instead[0].name, why: `AI ${instead[0].aheadOn}곳이 ${name}보다 이 브랜드를 더 자주 꺼냈어요` }
+    : rivals[0] ? { id: rivals[0].id, name: rivals[0].name, why: '순위표에서 가장 가까운 경쟁 브랜드예요' } : null;
 
   // chart series: me, the one above/below, the leader; others faint
   const leader = (r.history?.entities || []).find((e) => e.current_rank === 1);
@@ -291,7 +328,7 @@ async function renderReport(id, wanted) {
     name: e.name, points: hs.byEntity.get(e.id) || [], strong: strongIds.includes(e.id), color: colors[strongIds.indexOf(e.id)] || 'var(--faint)',
   })).sort((a, b) => Number(a.strong) - Number(b.strong));
 
-  setMeta(`${name} AI 추천 성적`, `${name}${focus ? ` · ${focus.name_ko} ${focus.rank}위` : ''}: ${v.text}. ChatGPT·Gemini·Claude·네이버 AI별 추천 비율과 할 일. 출처: GenRank.com`);
+  { const m = reportMeta(r, ent.id); setMeta(m.title, m.desc); }
   $main.innerHTML = `
   <section class="r-head fade-in" aria-labelledby="verdict">
     <div class="eyebrow"><b>${h(name)}</b>${focus ? `<span>${h(focus.name_ko)}</span>` : ''}${week ? `<span>${h(week)} 주간판</span>` : ''}<span class="pill ${v.tone}">${TONE[v.tone][0]} ${TONE[v.tone][1]}</span></div>
@@ -320,6 +357,20 @@ async function renderReport(id, wanted) {
       <div class="value">${nb.above ? fmt(nb.gap) : nb.me ? fmt(+(nb.me.score - (r.rankings.rankings[1]?.score ?? 0)).toFixed(2)) : '–'}<small>${nb.me ? '점' : ''}</small></div>
       <div class="note">${nb.above ? `${h(nb.above.name)} 바로 아래` : nb.me ? '1위를 지키는 중' : '순위표에 없음'} · GenRank.com 점수</div></div>
   </section>
+
+  ${ten ? tenCard(ten, name, focus?.name_ko) : ''}
+
+  ${rows.length ? `<section class="card instead fade-in" aria-labelledby="h-instead">
+    <div class="section-title"><h2 id="h-instead">AI가 ${h(name)} 대신 꺼낸 이름</h2>${instead.length ? `<span class="pill warn">! ${instead.length}곳</span>` : '<span class="pill good">✓ 없음</span>'}</div>
+    <p class="desc">최근 4주 같은 ${h(focus?.name_ko || '')} 질문에서 AI가 ${h(name)}보다 더 자주 말한 브랜드. AI마다 더 언급된 횟수를 더한 순서 · 상위 ${(r.matrix?.rows?.length || 1) - 1}곳 기준 · 앱 계산</p>
+    ${instead.length ? `<ol class="instead-list">${instead.map((x, i) => `<li>
+      <span class="instead-n" aria-hidden="true">${i + 1}</span>
+      <div class="instead-who"><a href="/b/${encodeURIComponent(x.id)}"><b>${h(x.name)}</b></a>${x.rank ? ` <small>${x.rank}위</small>` : ''}
+        <div class="instead-why">AI ${x.of}곳 중 ${x.aheadOn}곳에서 앞섬${x.top ? ` · 차이가 가장 큰 곳: ${h(x.top.name)} ${pct(x.top.them)} vs 우리 ${pct(x.top.us)}` : ''}</div></div>
+      <div class="instead-bar" role="img" aria-label="우리보다 ${x.extra}번 더 언급"><span class="track"><span class="fill rival" data-w="${Math.round((x.extra / maxExtra) * 100)}"></span></span><b class="num">+${fmt(x.extra)}번</b></div>
+      <a class="linkish instead-go" href="/vs/${encodeURIComponent(ent.id)}/${encodeURIComponent(x.id)}">맞대결 →</a></li>`).join('')}</ol>`
+      : `<p class="empty" style="margin:0">상위 브랜드 중 어느 AI에서도 ${h(name)}보다 자주 언급된 곳이 없어요.</p>`}
+  </section>` : ''}
 
   <div class="grid g2">
     <section class="card" aria-labelledby="h-surface">
@@ -374,6 +425,15 @@ async function renderReport(id, wanted) {
     </section>
   </div>
 
+  <section class="next fade-in" aria-labelledby="h-next">
+    <div class="next-head"><p class="next-kicker">다음 한 걸음</p><h2 id="h-next">${h(name)} 결과를 어떻게 쓸까요?</h2></div>
+    <div class="next-grid">
+      ${nextRival ? `<a class="next-tile" href="/vs/${encodeURIComponent(ent.id)}/${encodeURIComponent(nextRival.id)}"><span class="next-n">1</span><b>${h(nextRival.name)}와 맞대결</b><span>${nextRival.why}</span><em>비교 열기 →</em></a>` : ''}
+      <button class="next-tile" type="button" id="next-send"><span class="next-n">${nextRival ? 2 : 1}</span><b>팀·거래처에 결과 보내기</b><span>결론 한 줄, 순위, 링크, 출처를 메신저에 바로 붙일 수 있게 정리해요</span><em>${navigator.share ? '공유하기' : '문구 복사'} →</em></button>
+      <div class="next-tile next-search"><span class="next-n">${nextRival ? 3 : 2}</span><b>경쟁사·거래처도 진단</b><span>이름만 넣으면 같은 성적표가 나와요</span>${searchForm('next-q', '브랜드 이름')}</div>
+    </div>
+  </section>
+
   <details class="meta"><summary>데이터 기준 보기</summary>
     <ul>
       <li>데이터: GenRank.com API v2 (${r.mode === 'sample' ? '샘플 데이터 — 가상의 브랜드' : '실데이터'}), 한국 인덱스</li>
@@ -386,12 +446,18 @@ async function renderReport(id, wanted) {
   growBars();
 
   const url = location.href;
-  document.getElementById('share').onclick = () => copy(shareText({ name, category: focus?.name_ko, rank: focus?.rank, total: focus?.total, verdictText: v.text, url, week }));
+  const msg = () => shareText({ name, category: focus?.name_ko, rank: focus?.rank, total: focus?.total, verdictText: v.text, url, week, invite: `https://${SITE}/` });
+  document.getElementById('share').onclick = () => copy(msg());
+  document.getElementById('next-send').onclick = async () => {
+    if (navigator.share) { try { await navigator.share({ title: `${name} AI 추천 성적표`, text: msg() }); toast('공유했어요'); } catch { /* cancelled */ } return; }
+    copy(msg());
+  };
   document.getElementById('copylink').onclick = () => copy(url);
   document.getElementById('card').onclick = async () => {
     await shareCard({ kicker: `AI 추천 성적표 · ${week} 주간판`, title: name, verdict: v.text,
       stat: focus ? `${focus.name_ko} ${fmt(focus.total)}곳 중 ${focus.rank}위 · 4주 포함률 ${pct(unitRate(summary.inclusion_rate_4w))}` : '',
-      rows: rows.map((x) => ({ name: x.name, a: x.rate })), url: SITE }, `ai-report-${ent.slug || 'brand'}.png`, toast);
+      rows: rows.map((x) => ({ name: x.name, a: x.rate })), url: SITE,
+      instead: instead[0] ? { us: name, them: instead[0].name, aheadOn: instead[0].aheadOn } : null, ten }, `ai-report-${ent.slug || 'brand'}.png`, toast);
   };
   $main.querySelectorAll('[data-answers]').forEach((b) => { b.onclick = () => toggleAnswers(b, name, ent.aliases || [], surfaceName); });
   $main.querySelectorAll('[data-goto-q]').forEach((b) => {
@@ -527,7 +593,7 @@ async function renderVs(a, b, wanted) {
   const tabs = (r.shared || []).slice(0, 6);
   const shareUrl = location.href;
 
-  setMeta(`${A.name} vs ${B.name} AI 추천 맞대결`, `${vv.text}. AI별·질문별·인용 출처별 비교. 출처: GenRank.com`);
+  { const m = vsMeta(r); setMeta(m.title, m.desc); }
   $main.innerHTML = `
   <div class="eyebrow fade-in" style="margin-bottom:8px"><span>AI 추천 맞대결</span><span>${h(catA?.name_ko || '')}</span><span>최근 4주</span></div>
   <h1 class="fade-in" style="font-size:var(--fs-3xl);margin:0 0 14px;line-height:1.25">${h(vv.text)}</h1>
@@ -562,7 +628,8 @@ async function renderVs(a, b, wanted) {
   document.getElementById('copylink').onclick = () => copy(shareUrl);
   document.getElementById('card').onclick = async () => {
     await shareCard({ kicker: `AI 추천 맞대결 · ${catA?.name_ko || ''}`, title: `${A.name} vs ${B.name}`, verdict: vv.text,
-      stat: `AI 우세 ${vv.aw} : ${vv.bw}${vv.tie ? ` (동률 ${vv.tie})` : ''}`, rows: rows.map((x) => ({ name: x.name, a: x.a, b: x.b })), aLabel: A.name, bLabel: B.name, url: SITE }, 'ai-vs.png', toast);
+      stat: `AI 우세 ${vv.aw} : ${vv.bw}${vv.tie ? ` (동률 ${vv.tie})` : ''}`, rows: rows.map((x) => ({ name: x.name, a: x.a, b: x.b })), aLabel: A.name, bLabel: B.name, url: SITE,
+      vsTen: (() => { const t = vsOutOfTen(r.matrix, A.id, B.id); return t && { a: { ...t.a, name: A.name }, b: { ...t.b, name: B.name } }; })() }, 'ai-vs.png', toast);
   };
 }
 

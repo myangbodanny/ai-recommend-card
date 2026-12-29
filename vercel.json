@@ -22,6 +22,14 @@
   ],
   "rewrites": [
     {
+      "source": "/b/:id",
+      "destination": "/api/page?path=/b/:id"
+    },
+    {
+      "source": "/vs/:a/:b",
+      "destination": "/api/page?path=/vs/:a/:b"
+    },
+    {
       "source": "/(b|vs|weekly|search)",
       "destination": "/"
     },
@@ -29,5 +37,10 @@
       "source": "/(b|vs|weekly|search)/(.*)",
       "destination": "/"
     }
-  ]
+  ],
+  "functions": {
+    "api/page.js": {
+      "includeFiles": "public/index.html"
+    }
+  }
 }
