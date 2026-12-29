@@ -92,3 +92,11 @@
 - `/b/<id>`, `/vs/<a>/<b>`는 `api/page.js`가 index.html에 브랜드 제목·결론·canonical을 넣어 준다. 캐시에 있을 때만(이 인스턴스 캐시 → 우리 API를 크롤러 UA로 조회, 둘 다 캐시 전용). 없으면 기본 OG. GenRank.com 실호출 0.
 - 미리 그린 이미지: `public/og/`(스타벅스 성적표, 스타벅스 vs 메가커피). 지금은 2026-12-20 주간판 fixtures 기준이라, 최종 배포 전에 최신 fixtures로 `scripts/og-render.mjs`를 다시 돌린다(호출 0). 목록에 없는 브랜드는 `/og.png`.
 - 배포 뒤 확인: `curl -A kakaotalk-scrap/1.0 https://ai-recommend-card.vercel.app/b/<스타벅스 id>`에 og:title이 브랜드명인지, `/b/없는id`가 기본 OG와 200인지, Vercel 함수 로그에 index.html 읽기 오류가 없는지(`functions.includeFiles`).
+
+## 12/29(화) 조기 main 반영 기록
+
+- main 2e32114 (exp/candidates 6df756e~d633a91 + OG 재렌더 f1d7f65, velog 초안·DEMO_VO·데모 녹화 스크립트 제외). 테스트 41/41, 비밀값·실명 0.
+- curl: /b/스타벅스·/vs/스타벅스/메가커피 브랜드 og:title·og:image, /b/없는id·/weekly 기본 OG, 모두 200. robots 200, sitemap 9개 주소.
+- 예열: featured·스타벅스 진단·스타벅스 vs 메가커피·주간 변동 4요청. API 함수마다 카운터가 따로라 /api/status로 합계를 못 봄 → 코드 기준 추정 16~17회(featured 1, report 5, vs 4~5, weekly 6).
+- production 스크린샷 16장(홈·성적표·맞대결·주간 × 데스크톱·모바일·다크): 넘침 0, 콘솔 오류 0, 출처 표기 있음, 화면 API 요청 전부 CDN HIT(추가 호출 0).
+

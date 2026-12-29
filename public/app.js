@@ -32,7 +32,7 @@ async function api(route, params = {}) {
   if (memo.has(key)) return memo.get(key);
   const p = fetch(`/api/${route}?${qs}`).then(async (r) => {
     const body = await r.json().catch(() => ({}));
-    if (!r.ok) throw Object.assign(new Error(body.error || '데이터를 불러오지 못했어요.'), { status: r.status, offerSample: body.offer_sample });
+    if (!r.ok) throw Object.assign(new Error(body.error || '데이터를 불러오지 못했어요.'), { status: r.status, code: body.code, offerSample: body.offer_sample });
     return body;
   });
   memo.set(key, p);
@@ -66,7 +66,23 @@ async function copy(text) {
   try { await navigator.clipboard.writeText(text); toast('복사했어요'); } catch { prompt('복사해서 쓰세요', text); }
 }
 
+// Crawlers only get cached answers. When nothing is cached yet, show a calm "being refreshed" page marked noindex
+// (the server already sends noindex in the HTML head), so an error screen never ends up in search results.
+function showPending() {
+  setRobots('noindex');
+  $main.innerHTML = `<section class="state card fade-in" aria-labelledby="pending-h">
+    <span class="state-ico info" aria-hidden="true">ⓘ</span>
+    <h1 id="pending-h">이 성적표는 지금 갱신 중이에요</h1>
+    <p>GenRank.com의 주간 데이터로 새로 계산하고 있어요. 잠시 뒤 다시 열면 볼 수 있어요. 그동안 예시 성적표와 이번 주 변동을 둘러보세요.</p>
+    <div class="state-actions">
+      <a class="btn" href="/">예시 성적표 보기</a>
+      <a class="btn ghost" href="/weekly">이번 주 변동</a>
+    </div>
+  </section>`;
+}
+
 function showError(e, retry) {
+  if (e.code === 'crawler') return showPending();
   const notFound = e.status === 404;
   const limited = e.status === 429 || e.status === 503 || e.offerSample;
   const title = notFound ? '찾는 브랜드가 없어요' : limited ? '지금은 새 데이터를 불러올 수 없어요' : '데이터를 불러오지 못했어요';
@@ -130,7 +146,9 @@ document.addEventListener('click', (e) => {
 // Fixed defaults: the server may have injected a brand's title/description for link previews.
 const BASE_TITLE = 'AI 추천 성적표 · ChatGPT·Gemini·네이버 AI는 우리를 추천할까?';
 const BASE_DESC = 'ChatGPT, Gemini, Claude, Google AI, 네이버 AI가 우리 브랜드를 얼마나 추천하는지, 경쟁사와 무엇이 다른지, 다음에 무엇을 하면 되는지. GenRank.com 데이터로 1분 진단.';
+function setRobots(v) { const m = document.querySelector('meta[name="robots"]'); if (m) m.content = v; }
 function setMeta(title, desc) {
+  setRobots('index, follow');
   document.title = title ? `${title} · AI 추천 성적표` : BASE_TITLE;
   const d = document.querySelector('meta[name="description"]'); if (d) d.content = desc || BASE_DESC;
   const c = document.querySelector('link[rel="canonical"]');
@@ -279,7 +297,7 @@ function tenRow(x, cls, label) {
 }
 function tenCard(t, name, cat) {
   const gap = t.top ? (t.top.of10 ?? 0) - (t.us.of10 ?? 0) : 0;
-  const pill = t.top && gap === 0 ? '<span class="pill good">✓ 1위와 같아요</span>' : !t.top || gap < 0 ? '<span class="pill good">✓ 가장 많이 들려요</span>' : `<span class="pill warn">! ${gap}명 차이</span>`;
+  const pill = t.top && gap === 0 ? '<span class="pill good">✓ 가장 많이 들려요 (동률)</span>' : !t.top || gap < 0 ? '<span class="pill good">✓ 가장 많이 들려요</span>' : `<span class="pill warn">! ${gap}명 차이</span>`;
   return `<section class="card ten fade-in" aria-labelledby="h-ten">
     <div class="section-title"><h2 id="h-ten">손님 10명이 AI에게 물으면</h2>${pill}</div>
     <p class="desc">“${h(cat || '이 업종')} 추천해 줘”라고 물은 손님 중 답변에서 이름을 듣는 사람 수예요. 최근 4주 AI ${t.ais}곳 답변 ${fmt(t.us.trials)}번을 합쳐 환산 · 앱 계산</p>
