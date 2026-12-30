@@ -1,6 +1,6 @@
 import {
   surfaceRows, verdict, neighbours, rankChange, sourceTable, topDomainsFor, actions, highlightAnswer,
-  shareText, pct, unitRate, josa, TYPE_KO, serviceName, vsRows, vsVerdict, rankJourney, movers, insteadOfUs, reportMeta, vsMeta, outOfTen, vsOutOfTen, questionsFor, droppedLabel, tenBasis, boardCount, knownRoute,
+  shareText, pct, unitRate, josa, TYPE_KO, serviceName, vsRows, vsVerdict, rankJourney, movers, insteadOfUs, reportMeta, vsMeta, outOfTen, vsOutOfTen, questionsFor, droppedLabel, splitQuestions, aiNames, tenBasis, boardCount, knownRoute,
 } from './insights.js';
 import { rankLines, dumbbell, spark, historySeries } from './js/charts.js';
 import { shareCard } from './js/share.js';
@@ -267,7 +267,8 @@ async function renderHome() {
       <div class="preview-label">${r.mode === 'sample' ? '샘플 진단 예시 (가상 브랜드)' : `실제 진단 예시 · ${h(r.rankings?.week_start || '')} 주간판`}</div>
       <h3>${h(v.text)}</h3>
       <div class="eyebrow" style="margin-bottom:8px"><b>${h(ent.name)}</b>${focus ? `<span>${h(focus.name_ko)} ${focus.rank}위 / ${fmt(focus.total)}곳</span>` : ''}</div>
-      ${surfaceBars(rows, ent.name, { rival: false, compact: true })}
+      ${(() => { const sp = splitQuestions(questionsFor(r.overview.questions, r.focus, r.overview.categories).kept, r.matrix?.surfaces, 1)[0];
+        return sp ? splitPreview(sp, ent.name) : surfaceBars(rows, ent.name, { rival: false, compact: true }); })()}
       ${previewDiff(r, ent)}
       <p style="margin:12px 0 0"><a class="btn small" href="/b/${encodeURIComponent(ent.id)}">전체 진단 보기 →</a></p></div>`;
     growBars(document.getElementById('preview'));
@@ -336,6 +337,30 @@ function tenCard(t, name, cat) {
   </section>`;
 }
 
+const aiList = (list) => list.map((m) => `<span class="ai">${h(m.name)} <b class="num">${m.mentions}/${m.trials}</b></span>`).join('<span class="sep" aria-hidden="true"> · </span>');
+/** Questions the AIs disagree on — the app's own view: one AI already says us, others never do. */
+function splitCard(splits, name, cat) {
+  return `<section class="card split fade-in" aria-labelledby="h-split">
+    <div class="section-title"><h2 id="h-split">AI끼리 갈린 질문</h2>${splits.length ? `<span class="pill warn">! ${splits.length}개</span>` : '<span class="pill info">ⓘ 없음</span>'}</div>
+    <p class="desc">같은 ${h(cat || '')} 질문인데 어떤 AI는 ${h(josa(name, '을', '를'))} 절반 이상 말하고, 어떤 AI는 한 번도 말하지 않았어요. 한 AI가 이미 추천하는 질문이라 먼저 살펴볼 만해요. 최근 4주 · 앱 계산</p>
+    <p class="split-note">질문 하나에 AI마다 4주 동안 4번 안팎만 물어본 결과라 숫자가 작아요. n/4를 그대로 보고 판단하세요.</p>
+    ${splits.length ? `<ol class="split-list">${splits.map((x) => `<li>
+      <div class="split-q">“${h(x.text)}”</div>
+      <div class="split-row"><span class="pill good">✓ 말해요</span><span class="split-ais">${aiList(x.say)}</span></div>
+      <div class="split-row"><span class="pill crit">✕ 0번</span><span class="split-ais">${aiList(x.silent)}</span></div>
+      <button class="linkish" type="button" data-goto-q="${h(x.slug)}">말한 AI의 답변 보기 ↓</button></li>`).join('')}</ol>`
+    : `<p class="empty" style="margin:0">AI들이 ${h(cat || '이 업종')} 질문마다 ${h(josa(name, '을', '를'))} 비슷하게 대해요. 한 AI만 말하고 다른 AI는 안 말하는 질문이 없어요.</p>`}
+  </section>`;
+}
+/** Home example card: the single most split question, in two lines. */
+function splitPreview(x, name) {
+  return `<div class="preview-split"><div class="preview-k">AI끼리 갈린 질문</div>
+    <div class="split-q">“${h(x.text)}”</div>
+    <div class="split-row"><span class="pill good">✓ 말해요</span><span class="split-ais">${aiList(x.say.slice(0, 3))}${x.say.length > 3 ? ` 외 ${x.say.length - 3}곳` : ''}</span></div>
+    <div class="split-row"><span class="pill crit">✕ 0번</span><span class="split-ais">${aiList(x.silent.slice(0, 3))}${x.silent.length > 3 ? ` 외 ${x.silent.length - 3}곳` : ''}</span></div>
+    <p class="preview-note">한 AI는 이미 ${h(josa(name, '을', '를'))} 추천하는 질문이라 먼저 살펴볼 만해요. AI마다 4번 안팎 측정한 값이에요.</p></div>`;
+}
+
 /** Nothing to do for the chosen category: say which questions were left out and offer the brand's other categories. */
 function todoEmpty(qs, focus, id, ranked) {
   if (!qs.dropped.length) return '<p class="empty">지금은 눈에 띄는 약점이 없어요.</p>';
@@ -359,7 +384,8 @@ async function renderReport(id, wanted) {
   const ten = outOfTen(r.matrix, ent.id);
   const sources = sourceTable(r.citations, ov.sources, ent.score_summary?.mentions_4w);
   const qs = questionsFor(ov.questions, r.focus, ov.categories);
-  const todo = actions({ name, rows, sources, questions: qs.kept, site: ent.site, neighbour: nb });
+  const splits = splitQuestions(qs.kept, r.matrix?.surfaces);
+  const todo = actions({ name, rows, sources, questions: qs.kept, site: ent.site, neighbour: nb, split: splits[0] });
   const surfaceName = Object.fromEntries((r.matrix?.surfaces || []).map((s) => [s.model_id, serviceName(s.model_id, s.name)]));
   const activeQs = (ov.questions || []).filter((q) => q.status !== 'retired');
   const cellsOf = (q) => (q.models || []).filter((m) => !r.matrix?.surfaces?.length || surfaceName[m.model_id]);
@@ -416,6 +442,8 @@ async function renderReport(id, wanted) {
   </section>
 
   ${ten ? tenCard(ten, name, focus?.name_ko) : ''}
+
+  ${qs.kept.length && rows.length ? splitCard(splits, name, focus?.name_ko) : ''}
 
   ${rows.length ? `<section class="card instead fade-in" aria-labelledby="h-instead">
     <div class="section-title"><h2 id="h-instead">AI가 ${h(name)} 대신 꺼낸 이름</h2>${instead.length ? `<span class="pill warn">! ${instead.length}곳</span>` : '<span class="pill good">✓ 없음</span>'}</div>
@@ -521,6 +549,7 @@ async function renderReport(id, wanted) {
   $main.querySelectorAll('[data-goto-q]').forEach((b) => {
     b.onclick = () => {
       const el = document.getElementById(`q-${b.dataset.gotoQ}`);
+      const more = el?.closest('details'); if (more) more.open = true;
       el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       const btn = el?.querySelector('[data-answers]');
       if (btn && btn.getAttribute('aria-expanded') === 'false') btn.click();

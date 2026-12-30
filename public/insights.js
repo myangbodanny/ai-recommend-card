@@ -68,7 +68,7 @@ export function verdict(rows, name) {
   const best = sorted[0];
   const worst = sorted[sorted.length - 1];
   if (worst.rate < best.rate / 2) return { tone: 'warn', text: `${best.name}에선 ${pct(best.rate)} 추천받지만 ${worst.name}에선 ${pct(worst.rate)}에 그쳐요` };
-  if (worst.rate >= 0.5) return { tone: 'good', text: `${valid.length}개 AI 모두 ${josa(name, '을', '를')} 절반 넘게 추천하고 있어요` };
+  if (worst.rate >= 0.5) return { tone: 'good', text: `${valid.length}개 AI 모두 ${josa(name, '을', '를')} 절반 이상 추천하고 있어요` };
   return { tone: 'info', text: `${valid.length}개 AI가 고르게 언급하지만, 아직 답변 절반 이상에 들지는 못해요` };
 }
 
@@ -156,7 +156,7 @@ export function questionsFor(questions, focusKey, categories) {
 }
 
 /** Up to four concrete to-dos, each backed by a number from the data. */
-export function actions({ name, rows, sources, questions, site, neighbour }) {
+export function actions({ name, rows, sources, questions, site, neighbour, split }) {
   const out = [];
   const valid = rows.filter((r) => r.trials > 0);
   const weakest = [...valid].sort((a, b) => (a.rate - (a.rival?.rate ?? 0)) - (b.rate - (b.rival?.rate ?? 0)))[0];
@@ -179,7 +179,15 @@ export function actions({ name, rows, sources, questions, site, neighbour }) {
     });
   }
   const weakQ = [...(questions || [])].filter((q) => q.status !== 'retired').sort((a, b) => unitRate(a.inclusion_rate_4w) - unitRate(b.inclusion_rate_4w))[0];
-  if (weakQ && unitRate(weakQ.inclusion_rate_4w) < 0.5) {
+  if (split) {
+    // a question one AI already answers with us: worth looking at first (not a forecast)
+    out.push({
+      kind: 'question',
+      title: `“${split.text}”에서 ${aiNames(split.silent)} 잡기`,
+      why: `같은 질문에 ${josa(split.say[0].name, '은', '는')} ${split.say[0].trials}번 중 ${split.say[0].mentions}번 ${josa(name, '을', '를')} 말했는데, ${josa(aiNames(split.silent), '은', '는')} 0번이에요. 말한 AI의 답변 근거를 다른 AI도 보는 곳에 올리세요`,
+      slug: split.slug,
+    });
+  } else if (weakQ && unitRate(weakQ.inclusion_rate_4w) < 0.5) {
     out.push({
       kind: 'question',
       title: `“${weakQ.text}” 질문 공략하기`,
@@ -344,4 +352,34 @@ export const knownRoute = (parts) => !parts.length || ['search', 'b', 'vs', 'wee
 export function droppedLabel(qs) {
   const names = qs.otherCats.slice(0, 2).map((c) => c.name_ko);
   return `다른 업종${names.length ? `(${names.join('·')}${qs.otherCats.length > 2 ? ' 등' : ''})` : ''} 질문 ${qs.dropped.length}개`;
+}
+
+/**
+ * Questions the AIs disagree on: at least one AI names us in half or more of its answers to the question, another
+ * never does (each AI asked at least twice). Worth a look first — one AI already names us there (small samples, about 4 per AI, so
+ * not a forecast) — and GenRank.com shows the numbers only question by question, not as "who says us and who doesn't".
+ * Order: most silent AIs, then the strongest "says us" rate, then more AIs saying us, then the given order.
+ */
+export function splitQuestions(questions, surfaces, n = 3) {
+  const names = new Map((surfaces || []).map((s) => [s.model_id, serviceName(s.model_id, s.name)]));
+  const known = (id) => (names.size ? names.has(id) : true);
+  const order = (id) => { const i = (surfaces || []).findIndex((s) => s.model_id === id); return i < 0 ? 1e9 : i; };
+  return (questions || []).filter((q) => q.status !== 'retired').map((q, i) => {
+    const ms = (q.models || []).filter((m) => known(m.model_id) && m.trials >= 2)
+      .map((m) => ({ model_id: m.model_id, name: names.get(m.model_id) || serviceName(m.model_id), mentions: m.mentions, trials: m.trials, rate: m.mentions / m.trials }));
+    const say = ms.filter((m) => m.rate >= 0.5).sort((a, b) => b.rate - a.rate || order(a.model_id) - order(b.model_id));
+    const silent = ms.filter((m) => m.mentions === 0).sort((a, b) => order(a.model_id) - order(b.model_id));
+    return { slug: q.slug, text: q.text, say, silent, i };
+  }).filter((x) => x.say.length && x.silent.length)
+    .sort((a, b) => b.silent.length - a.silent.length || b.say[0].rate - a.say[0].rate || b.say.length - a.say.length || a.i - b.i)
+    .slice(0, n);
+}
+
+/** "Claude·Gemini" / "Claude·Gemini 외 2곳" */
+export const aiNames = (list, max = 2) => `${list.slice(0, max).map((m) => m.name).join('·')}${list.length > max ? ` 외 ${list.length - max}곳` : ''}`;
+
+/** One sentence for a split question: "Claude·Gemini는 스타벅스를 말하는데 ChatGPT 외 2곳은 한 번도 말하지 않았어요" */
+export function splitSentence(x, brand) {
+  const s = aiNames(x.say), z = aiNames(x.silent);
+  return `${josa(s, '은', '는')} ${josa(brand, '을', '를')} 말하는데 ${josa(z, '은', '는')} 한 번도 말하지 않았어요`;
 }
