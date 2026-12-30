@@ -122,6 +122,14 @@ details.meta summary { cursor: pointer; }
 .who-list b { font-size: var(--fs-m); font-weight: 650; word-break: keep-all; }
 .who-go { font-size: var(--fs-s); font-weight: 700; color: var(--primary); white-space: nowrap; }
 .ten { margin-top: var(--sp-4); }
+.ten-basis { margin: calc(-1 * var(--sp-2)) 0 var(--sp-3); color: var(--muted); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
+.todo-note { font-size: var(--fs-xs); }
+.todo-empty { text-align: left; padding: var(--sp-3) 0 0; }
+.preview-diff { margin: var(--sp-3) 0 0; padding: var(--sp-3) 0 0; border-top: 1px solid var(--line); display: grid; gap: var(--sp-2); }
+.preview-diff div { display: grid; gap: 2px; }
+.preview-diff dt { font-size: var(--fs-xs); color: var(--muted); font-weight: 700; }
+.preview-diff dd { margin: 0; font-size: var(--fs-s); color: var(--ink); }
+.preview-diff dd b { font-size: var(--fs-m); } .preview-diff dd span { color: var(--muted); }
 .ten-row { display: grid; grid-template-columns: 200px max-content 72px; justify-content: start; align-items: center; gap: var(--sp-2) var(--sp-4); padding: var(--sp-2) 0; }
 .ten-name { min-width: 0; } .ten-name b { font-size: var(--fs-l); display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ten-name a { color: var(--ink); text-decoration: none; } .ten-name a:hover { text-decoration: underline; }
@@ -216,8 +224,11 @@ a.next-tile:hover, button.next-tile:hover { border-color: var(--primary); transf
 .todo li { position: relative; padding: 14px 14px 14px 50px; border: 1px solid var(--line); border-radius: var(--r-m); counter-increment: todo; background: var(--surface); }
 .todo li::before { content: counter(todo); position: absolute; left: 14px; top: 14px; width: 24px; height: 24px; border-radius: 50%; background: var(--primary); color: var(--primary-ink); font-size: var(--fs-s); font-weight: 800; display: grid; place-items: center; }
 .todo b { display: block; }
-.todo .why { color: var(--muted); font-size: var(--fs-s); }
-.todo .how { font-size: var(--fs-s); margin-top: 6px; color: var(--ink-2); }
+/* evidence box: not the hero's pill (.why) — several lines need a small radius and plain text weight */
+.todo .why { display: block; margin: var(--sp-2) 0 0; padding: var(--sp-2) var(--sp-3); border-radius: var(--r-s); background: var(--primary-soft); color: var(--ink-2); font-size: var(--fs-s); font-weight: 600; line-height: 1.55; }
+.todo .how { font-size: var(--fs-s); margin-top: var(--sp-2); color: var(--ink-2); }
+.todo .how:empty { display: none; }
+.r-body { margin-top: var(--sp-4); }
 .todo code { background: var(--surface-2); padding: 1px 6px; border-radius: 6px; font-family: inherit; }
 .kind { font-size: var(--fs-xs); color: var(--muted); font-weight: 700; letter-spacing: .04em; }
 

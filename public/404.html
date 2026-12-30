@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>찾는 화면이 없어요 · AI 추천 성적표</title>
+  <meta name="description" content="ChatGPT, Gemini, Claude, Google AI, 네이버 AI가 우리 브랜드를 얼마나 추천하는지, 경쟁사와 무엇이 다른지, 다음에 무엇을 하면 되는지. GenRank.com 데이터로 1분 진단.">
+  <meta name="theme-color" content="#0f1420">
+  <meta name="robots" content="noindex">
+  <meta name="google-site-verification" content="ZI6lm1Ww1v1f-3ucRgPt-8Nr_UfFb5UBXsWJAEsz2us" />
+  <meta property="og:site_name" content="AI 추천 성적표">
+  <meta property="og:locale" content="ko_KR">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="AI 추천 성적표 — AI는 우리 브랜드를 추천할까?">
+  <meta property="og:description" content="AI 6곳의 추천 성적, 경쟁사 맞대결, 주간 순위 변동. GenRank.com 데이터.">
+  <meta property="og:image" content="https://ai-recommend-card.vercel.app/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <a class="skip" href="#main">본문으로 건너뛰기</a>
+  <header class="topbar">
+    <div class="topbar-in">
+      <a class="logo" href="/" aria-label="AI 추천 성적표 처음으로"><span class="logo-mark" aria-hidden="true">A+</span> AI 추천 성적표</a>
+      <nav class="nav" aria-label="주요 메뉴">
+        <a href="/" data-nav="home">진단</a>
+        <a href="/vs" data-nav="vs">맞대결</a>
+        <a href="/weekly" data-nav="weekly">주간 변동</a>
+      </nav>
+      <form class="top-search" role="search" data-search hidden>
+        <label class="sr-only" for="top-q">브랜드 검색</label>
+        <input id="top-q" name="q" type="search" placeholder="브랜드 찾기" autocomplete="off" maxlength="100">
+      </form>
+      <button class="icon-btn" id="theme" type="button" aria-label="라이트/다크 모드 전환" title="라이트/다크 전환">◐</button>
+    </div>
+  </header>
+  <div id="banner" class="banner" hidden></div>
+  <main id="main" tabindex="-1">
+    <section class="state card" aria-labelledby="nf-h">
+      <span class="state-ico info" aria-hidden="true">?</span>
+      <h1 id="nf-h">이 주소에는 화면이 없어요</h1>
+      <p>주소가 바뀌었거나 잘못 입력됐을 수 있어요. 브랜드 이름으로 다시 찾거나 예시 성적표를 열어 보세요.</p>
+      <div class="state-actions">
+        <a class="btn" href="/">처음으로</a>
+        <a class="btn ghost" href="/weekly">이번 주 변동</a>
+      </div>
+    </section>
+  </main>
+  <footer class="footer">
+    <p><strong>출처: <a href="https://www.genrank.com" rel="noopener" target="_blank">GenRank.com</a></strong> (Source: GenRank.com) — 순위·점수·언급 횟수·인용 출처는 <a href="https://www.genrank.com" rel="noopener" target="_blank">GenRank.com</a> API 값 그대로입니다. 비율(%)·판정 문장·할 일은 이 앱이 그 값으로 계산한 것이며 GenRank.com의 공식 발표가 아닙니다.</p>
+    <p>GenRank.com 공모전 2027 개발 부문 출품작 · GenRank.com이 특정 브랜드를 보증하지 않습니다.</p>
+  </footer>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

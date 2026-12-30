@@ -72,6 +72,10 @@ test('a cached brand gets its own title and verdict, still without a new call', 
   assert.match(r.html, /og:description" content="[^"]*커피 3위: [^"]*네이버 AI 브리핑[^"]*출처: GenRank.com"/);
   assert.match(r.html, /og:url" content="https:\/\/ai-recommend-card.vercel.app\/b\/brand-1"/);
   assert.match(r.html, /<meta name="robots" content="index, follow">/);
+  // the report itself is in the HTML for crawlers that don't run JS, built from the same cache (no extra call)
+  assert.match(r.html, /<main id="main" tabindex="-1">\s*<article class="ssr"/);
+  assert.match(r.html, /<h1 id="verdict">[^<]*네이버 AI 브리핑[^<]*<\/h1>/);
+  assert.match(r.html, /<th scope="row">ChatGPT<\/th><td class="num">5 \/ 10<\/td>/);
 });
 
 test('the page handler sends X-Robots-Tag noindex only while a brand page has nothing cached', async () => {
@@ -89,6 +93,7 @@ test('the page handler sends X-Robots-Tag noindex only while a brand page has no
   assert.equal(miss.headers['x-robots-tag'], 'noindex');
   assert.match(miss.body, /content="noindex"/);
   assert.match(miss.body, /출처: <a href="https:\/\/www.genrank.com"/);
+  assert.doesNotMatch(miss.body, /class="ssr"/);   // nothing cached → no body, still the noindex default
   const other = await run('/weekly');
   assert.equal(other.headers['x-robots-tag'], undefined);
   assert.match(other.body, /content="index, follow"/);

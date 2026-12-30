@@ -36,8 +36,10 @@ const server = createServer(async (req, res) => {
     for (const h of HEADERS) res.setHeader(h.key, h.value);
     res.end(data);
   } catch {
+    // Same as Vercel: unknown addresses get public/404.html (Korean, app design, noindex) with status 404.
     res.statusCode = 404;
-    res.end('Not found');
+    for (const h of HEADERS) res.setHeader(h.key, h.value);
+    try { res.setHeader('Content-Type', TYPES['.html']); res.end(await readFile(join(ROOT, '404.html'))); } catch { res.end('Not found'); }
   }
 });
 

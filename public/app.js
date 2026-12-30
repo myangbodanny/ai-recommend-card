@@ -1,6 +1,6 @@
 import {
   surfaceRows, verdict, neighbours, rankChange, sourceTable, topDomainsFor, actions, highlightAnswer,
-  shareText, pct, unitRate, josa, TYPE_KO, serviceName, vsRows, vsVerdict, rankJourney, movers, insteadOfUs, reportMeta, vsMeta, outOfTen, vsOutOfTen,
+  shareText, pct, unitRate, josa, TYPE_KO, serviceName, vsRows, vsVerdict, rankJourney, movers, insteadOfUs, reportMeta, vsMeta, outOfTen, vsOutOfTen, questionsFor, droppedLabel, tenBasis, boardCount, knownRoute,
 } from './insights.js';
 import { rankLines, dumbbell, spark, historySeries } from './js/charts.js';
 import { shareCard } from './js/share.js';
@@ -81,6 +81,22 @@ function showPending() {
   </section>`;
 }
 
+// Unknown address (also what public/404.html boots into): a Korean screen in the app's design, never indexed.
+function renderNotFound() {
+  setRobots('noindex');
+  document.title = '찾는 화면이 없어요 · AI 추천 성적표';
+  $main.innerHTML = `<section class="state card fade-in" aria-labelledby="nf-h">
+    <span class="state-ico info" aria-hidden="true">?</span>
+    <h1 id="nf-h">이 주소에는 화면이 없어요</h1>
+    <p>주소가 바뀌었거나 잘못 입력됐을 수 있어요. 브랜드 이름으로 다시 찾거나 예시 성적표를 열어 보세요.</p>
+    <div class="state-actions">
+      <a class="btn" href="/">처음으로</a>
+      <a class="btn ghost" href="/weekly">이번 주 변동</a>
+    </div>
+    ${searchForm('nf-q', '브랜드 이름 또는 웹사이트')}
+  </section>`;
+}
+
 function showError(e, retry) {
   if (e.code === 'crawler') return showPending();
   const notFound = e.status === 404;
@@ -129,6 +145,7 @@ async function route() {
   if (parts[0] === 'b' && parts[1]) return renderReport(parts[1], q.get('c') || '');
   if (parts[0] === 'vs') return parts[2] ? renderVs(parts[1], parts[2], q.get('c') || '') : renderVsPick(parts[1]);
   if (parts[0] === 'weekly') return renderWeekly(q.get('c') || '');
+  if (!knownRoute(parts)) return renderNotFound();
   return renderHome();
 }
 addEventListener('hashchange', () => { if (legacyHash()) route(); });
@@ -218,12 +235,12 @@ async function renderHome() {
       <div class="preview" id="preview"><div class="card skeleton" style="height:360px"></div></div>
     </section>
     <section class="features" aria-label="기능">
-      <a class="feature" href="/search?q="><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 20V10M12 20V4M19 20v-7"/></svg></span><b>AI 추천 성적표</b><span>AI 6곳의 최근 4주 추천 횟수, 12주 순위 흐름, 근거가 붙은 오늘 할 일</span></a>
+      <a class="feature" href="/search?q=" data-who="report"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 20V10M12 20V4M19 20v-7"/></svg></span><b>AI 추천 성적표</b><span>AI 6곳의 최근 4주 추천 횟수, 주간 순위 흐름, 근거가 붙은 오늘 할 일</span></a>
       <a class="feature" href="/vs"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="8" cy="12" r="5"/><circle cx="16" cy="12" r="5"/></svg></span><b>경쟁사 맞대결</b><span>두 브랜드를 AI별·질문별·출처별로 나란히. AI는 누구를 더 자주 꼽을까</span></a>
       <a class="feature" href="/weekly"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg></span><b>주간 변동</b><span>이번 주 AI 추천 순위가 가장 많이 오르고 내린 브랜드</span></a>
     </section>`;
-  $main.querySelector('.feature[href="/search?q="]').onclick = (e) => { e.preventDefault(); document.getElementById('home-q').focus(); };
-  $main.querySelector('[data-who="report"]').onclick = (e) => { if (e.currentTarget.getAttribute('href') === '/search?q=') { e.preventDefault(); document.getElementById('home-q').focus(); } };
+  // Until the example brand is known these point at the search box; then they open the example report.
+  $main.querySelectorAll('[data-who="report"]').forEach((a) => { a.onclick = (e) => { if (a.getAttribute('href') === '/search?q=') { e.preventDefault(); e.stopPropagation(); document.getElementById('home-q').focus(); } }; });
   let f;
   try { f = await api('featured'); } catch { document.getElementById('preview').innerHTML = ''; return; }
   showMode(f.mode, f.stale);
@@ -235,7 +252,7 @@ async function renderHome() {
       [fmt(st.categories), '개', '업종'],
     ].map(([n, u, l]) => `<div><dt>${l}</dt><dd><b class="num">${n}</b>${u}</dd></div>`).join('') + `<p class="hero-stats-note">${f.mode === 'sample' ? '샘플 데이터 기준(가상)' : `${st.week ? `${h(st.week)} 주간판 · ` : ''}출처: <a href="https://www.genrank.com" rel="noopener" target="_blank">GenRank.com</a>`}</p>`;
   }
-  const who = (k, href) => { const a = $main.querySelector(`[data-who="${k}"]`); if (a && href) a.setAttribute('href', href); };
+  const who = (k, href) => { if (href) $main.querySelectorAll(`[data-who="${k}"]`).forEach((a) => a.setAttribute('href', href)); };
   who('report', f.preview && `/b/${encodeURIComponent(f.preview)}`);
   who('vs', f.vsExample?.length === 2 && `/vs/${f.vsExample.map((x) => encodeURIComponent(x.id)).join('/')}`);
   document.getElementById('featured').innerHTML = f.items.map((x) => `<a class="chip" href="/b/${encodeURIComponent(x.id)}">${h(x.name)} <small>${h(x.category)}</small></a>`).join('');
@@ -251,16 +268,28 @@ async function renderHome() {
       <h3>${h(v.text)}</h3>
       <div class="eyebrow" style="margin-bottom:8px"><b>${h(ent.name)}</b>${focus ? `<span>${h(focus.name_ko)} ${focus.rank}위 / ${fmt(focus.total)}곳</span>` : ''}</div>
       ${surfaceBars(rows, ent.name, { rival: false, compact: true })}
+      ${previewDiff(r, ent)}
       <p style="margin:12px 0 0"><a class="btn small" href="/b/${encodeURIComponent(ent.id)}">전체 진단 보기 →</a></p></div>`;
     growBars(document.getElementById('preview'));
   } catch { document.getElementById('preview').innerHTML = ''; }
+}
+
+/** Home example card: the two things GenRank.com's own pages don't show — how many of 10 customers hear the name, and who the AIs named instead. */
+function previewDiff(r, ent) {
+  const t = outOfTen(r.matrix, ent.id), inst = insteadOfUs(r.matrix, ent.id, 1)[0];
+  if (!t && !inst) return '';
+  const top = t?.top;
+  return `<dl class="preview-diff">
+    ${t ? `<div><dt>손님 10명이 AI에게 물으면</dt><dd><b>${t.us.of10 ?? 0}명</b>이 ${h(josa(ent.name, '을', '를'))} 들어요${top ? ` <span>· ${h(top.name)} ${top.of10 ?? 0}명</span>` : ''}</dd></div>` : ''}
+    <div><dt>AI가 ${h(ent.name)} 대신 꺼낸 이름</dt><dd>${inst ? `<b>${h(inst.name)}</b> <span>· AI ${inst.of}곳 중 ${inst.aheadOn}곳에서 앞섬</span>` : '<b>없음</b> <span>· 상위 브랜드 중 더 자주 나온 곳이 없어요</span>'}</dd></div>
+  </dl>`;
 }
 
 // ---------- search ----------
 async function renderSearch(q, forA) {
   document.title = `"${q}" 검색 · AI 추천 성적표`;
   document.getElementById('top-q').value = q;
-  if (!q) { nav('/', true); return; }
+  if (!q) { nav('/', true); const box = document.getElementById('home-q'); box?.focus(); box?.scrollIntoView({ block: 'center' }); return; }
   $main.innerHTML = `<p class="loading" role="status">"${h(q)}" 찾는 중…</p>`;
   let res;
   try { res = await api('search', { q }); } catch (e) { return showError(e, () => renderSearch(q, forA)); }
@@ -300,10 +329,19 @@ function tenCard(t, name, cat) {
   const pill = t.top && gap === 0 ? '<span class="pill good">✓ 가장 많이 들려요 (동률)</span>' : !t.top || gap < 0 ? '<span class="pill good">✓ 가장 많이 들려요</span>' : `<span class="pill warn">! ${gap}명 차이</span>`;
   return `<section class="card ten fade-in" aria-labelledby="h-ten">
     <div class="section-title"><h2 id="h-ten">손님 10명이 AI에게 물으면</h2>${pill}</div>
-    <p class="desc">“${h(cat || '이 업종')} 추천해 줘”라고 물은 손님 중 답변에서 이름을 듣는 사람 수예요. 최근 4주 AI ${t.ais}곳 답변 ${fmt(t.us.trials)}번을 합쳐 환산 · 앱 계산</p>
+    <p class="desc">“${h(cat || '이 업종')} 추천해 줘”라고 물은 손님 중 답변에서 이름을 듣는 사람 수예요. ${h(cat || '이 업종')} 질문만 따로 본 값이라 위 포함률(모든 질문)과 다를 수 있어요.</p>
+    <p class="ten-basis">${h(tenBasis(t))}</p>
     ${tenRow(t.us, 'us', `<b>${h(name)}</b>`)}
     ${t.top ? tenRow(t.top, 'them', `<a href="/b/${encodeURIComponent(t.top.id)}"><b>${h(t.top.name)}</b></a><small>${t.top.rate > t.us.rate ? '가장 많이 들리는 곳' : `${h(name)} 다음으로 많이 들리는 곳`}${t.top.rank ? ` · ${t.top.rank}위` : ''}</small>`) : ''}
   </section>`;
+}
+
+/** Nothing to do for the chosen category: say which questions were left out and offer the brand's other categories. */
+function todoEmpty(qs, focus, id, ranked) {
+  if (!qs.dropped.length) return '<p class="empty">지금은 눈에 띄는 약점이 없어요.</p>';
+  const others = [...qs.otherCats, ...ranked].filter((c, i, arr) => c.key !== focus?.key && c.rank && arr.findIndex((x) => x.key === c.key) === i).slice(0, 2);
+  return `<div class="empty todo-empty"><p style="margin:0">지금 고른 ${h(focus?.name_ko || '업종')} 질문에서는 근거가 충분한 할 일이 없어요. 이 브랜드가 측정된 ${h(droppedLabel(qs))}(예: “${h(qs.dropped[0].text)}”)는 ${h(focus?.name_ko || '이 업종')} 할 일에 넣지 않았어요.</p>
+    ${others.length ? `<p style="margin:10px 0 0">${others.map((c) => `<a class="btn small ghost" href="/b/${encodeURIComponent(id)}?c=${encodeURIComponent(c.key)}">${h(c.name_ko)} 업종으로 보기</a>`).join(' ')}</p>` : ''}</div>`;
 }
 
 async function renderReport(id, wanted) {
@@ -320,7 +358,8 @@ async function renderReport(id, wanted) {
   const maxExtra = Math.max(1, ...instead.map((x) => x.extra));
   const ten = outOfTen(r.matrix, ent.id);
   const sources = sourceTable(r.citations, ov.sources, ent.score_summary?.mentions_4w);
-  const todo = actions({ name, rows, sources, questions: ov.questions, site: ent.site, neighbour: nb });
+  const qs = questionsFor(ov.questions, r.focus, ov.categories);
+  const todo = actions({ name, rows, sources, questions: qs.kept, site: ent.site, neighbour: nb });
   const surfaceName = Object.fromEntries((r.matrix?.surfaces || []).map((s) => [s.model_id, serviceName(s.model_id, s.name)]));
   const activeQs = (ov.questions || []).filter((q) => q.status !== 'retired');
   const cellsOf = (q) => (q.models || []).filter((m) => !r.matrix?.surfaces?.length || surfaceName[m.model_id]);
@@ -367,7 +406,7 @@ async function renderReport(id, wanted) {
       <div class="note">${prev ? (prev > focus?.rank ? `<span class="delta up">▲${prev - focus.rank}</span> 지난주 ${prev}위` : prev < focus?.rank ? `<span class="delta down">▼${focus.rank - prev}</span> 지난주 ${prev}위` : `지난주와 같음`) : ''} ${spark(mine.map((p) => p.rank))}</div></div>
     <div class="stat"><div class="label">AI 답변 포함률 · 4주</div>
       <div class="value">${pct(unitRate(summary.inclusion_rate_4w))}</div>
-      <div class="note">${fmt(summary.trials_4w)}번 중 ${fmt(summary.mentions_4w)}번 언급</div></div>
+      <div class="note">측정된 모든 질문 ${fmt(summary.trials_4w)}번 중 ${fmt(summary.mentions_4w)}번 언급</div></div>
     <div class="stat"><div class="label">추천해 준 AI</div>
       <div class="value">${rows.length ? `${reached}<small>/${rows.length}곳</small>` : '–'}</div>
       <div class="note">최근 4주 한 번 이상 이름을 말한 AI</div></div>
@@ -390,7 +429,7 @@ async function renderReport(id, wanted) {
       : `<p class="empty" style="margin:0">상위 브랜드 중 어느 AI에서도 ${h(name)}보다 자주 언급된 곳이 없어요.</p>`}
   </section>` : ''}
 
-  <div class="grid g2">
+  <div class="grid g2 r-body">
     <section class="card" aria-labelledby="h-surface">
       <h2 id="h-surface">AI별 성적</h2>
       <p class="desc">최근 4주(${h(md(r.matrix?.window?.from_week))}–${h(md(r.matrix?.window?.to_week))}) ${h(focus?.name_ko || '')} 질문에 AI마다 답한 횟수 중 ${h(name)} 언급 횟수</p>
@@ -399,7 +438,8 @@ async function renderReport(id, wanted) {
     <section class="card" aria-labelledby="h-todo">
       <h2 id="h-todo">오늘 할 일</h2>
       <p class="desc">위 숫자에서 바로 나온 다음 단계와 그 근거</p>
-      ${todo.length ? `<ol class="todo">${todo.map((a) => `<li><b>${h(a.title)}</b><div class="why">${h(a.why)}</div>${howFor(a, r, name)}</li>`).join('')}</ol>` : '<p class="empty">지금은 눈에 띄는 약점이 없어요.</p>'}
+      ${todo.length ? `<ol class="todo">${todo.map((a) => `<li><b>${h(a.title)}</b><div class="why">${h(a.why)}</div>${howFor(a, r, name)}</li>`).join('')}</ol>` : todoEmpty(qs, focus, ent.id, ranked)}
+      ${todo.length && qs.dropped.length ? `<p class="hint todo-note">할 일은 ${h(focus?.name_ko || '이 업종')} 질문에서만 골랐어요. ${h(droppedLabel(qs))}는 해당 업종 버튼에서 볼 수 있어요.</p>` : ''}
     </section>
   </div>
 
@@ -553,7 +593,7 @@ async function renderVsPick(a) {
     try { f = await api('featured'); showMode(f.mode, f.stale); } catch { /* optional */ }
     $main.innerHTML = `<section class="fade-in" style="max-width:720px;margin:0 auto;text-align:center;padding:24px 0">
       <h1 style="font-size:var(--fs-3xl);margin:0 0 8px">AI는 누구를 더 자주 추천할까?</h1>
-      <p class="lead">두 브랜드를 AI별 언급, 12주 순위 흐름, 질문별 포함률, 인용 출처로 나란히 비교해요.</p>
+      <p class="lead">두 브랜드를 AI별 언급, 주간 순위 흐름, 질문별 포함률, 인용 출처로 나란히 비교해요.</p>
       ${searchForm('vs-q', '첫 번째 브랜드 이름', '')}
       ${f?.vsExample ? `<p class="hint" style="margin-top:18px">예시: <a href="/vs/${encodeURIComponent(f.vsExample[0].id)}/${encodeURIComponent(f.vsExample[1].id)}">${h(f.vsExample[0].name)} vs ${h(f.vsExample[1].name)}</a></p>` : ''}
     </section>`;
@@ -683,7 +723,7 @@ async function renderWeekly(cat) {
     <div class="tabs" style="margin-bottom:12px">${boards.map((b) => `<a class="tab" href="/weekly?c=${encodeURIComponent(b.category.key)}" aria-current="${b.category.key === r.focus}">${h(b.category.name_ko)}</a>`).join('')}</div>
     ${r.history ? rankLines({ weeks: hs.weeks, series, height: 300, width: chartW(960), label: '순위 레이스' }) : '<p class="empty">이 업종의 순위 흐름은 아직 준비되지 않았어요.</p>'}
   </section>
-  <section class="boards" style="margin-top:16px">${boards.map((b) => `<div class="card"><h2 style="font-size:17px">${h(b.category.name_ko)}</h2><p class="desc">${h(b.week_start)} · ${fmt(b.total)}곳</p>
+  <section class="boards" style="margin-top:16px">${boards.map((b) => `<div class="card"><h2 style="font-size:17px">${h(b.category.name_ko)}</h2><p class="desc">${h(b.week_start)} · ${boardCount(b.total, Math.min(8, b.rankings.length))}</p>
     <table><tbody>${b.rankings.slice(0, 8).map((x) => { const c = rankChange(x); return `<tr><td class="num" style="width:28px">${x.rank}</td><td><a href="/b/${encodeURIComponent(x.id)}">${h(x.name)}</a></td><td class="num"><span class="chg ${c.dir}">${c.label}</span></td></tr>`; }).join('')}</tbody></table></div>`).join('')}</section>`;
 }
 

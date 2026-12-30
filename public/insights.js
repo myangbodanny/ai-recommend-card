@@ -118,6 +118,43 @@ export function topDomainsFor(citations, modelId, n = 3) {
 
 export const TYPE_KO = { portal: '포털', social: '소셜', community: '커뮤니티', directory: '지도·목록', shopping: '쇼핑', media: '언론', reference: '백과', public: '공공', other: '기타' };
 
+/**
+ * Category a question belongs to, read from its slug. GenRank.com slugs start with the category key minus its
+ * top level (products-food-coffee → "food-coffee-…" or "coffee-…", places-cafes → "cafes-…"). The longest match
+ * among the brand's categories and their parents wins; null when nothing matches.
+ */
+export function questionCategory(slug, keys) {
+  const cands = new Set();
+  for (const k of keys || []) { const seg = String(k).split('-'); for (let n = seg.length; n >= 2; n--) cands.add(seg.slice(0, n).join('-')); }
+  let best = null, bestLen = 0;
+  for (const k of cands) {
+    const seg = k.split('-');
+    for (let i = 1; i < seg.length; i++) {
+      const suf = seg.slice(i).join('-');
+      if (String(slug || '').startsWith(`${suf}-`) && suf.length > bestLen) { best = k; bestLen = suf.length; }
+    }
+  }
+  return best;
+}
+const related = (a, b) => a === b || b.startsWith(`${a}-`) || a.startsWith(`${b}-`);
+
+/**
+ * Questions that fit the category on screen (same category, a parent or a child). A coffee brand also measured
+ * in "이동통신" keeps its coffee questions and drops "통신사 멤버십…". No focus → nothing is dropped.
+ */
+export function questionsFor(questions, focusKey, categories) {
+  const all = (questions || []).filter((q) => q.status !== 'retired');
+  if (!focusKey) return { kept: all, dropped: [], otherCats: [] };
+  const keys = [focusKey, ...(categories || []).map((c) => c.key)];
+  const kept = [], dropped = [];
+  for (const q of all) { const k = questionCategory(q.slug, keys); if (k && related(k, focusKey)) kept.push(q); else dropped.push({ ...q, category: k }); }
+  // the other categories those questions belong to, most questions first (for "다른 업종(…) 질문 n개")
+  const count = new Map();
+  for (const q of dropped) if (q.category) count.set(q.category, (count.get(q.category) || 0) + 1);
+  const otherCats = [...count].sort((x, y) => y[1] - x[1]).map(([key]) => (categories || []).find((c) => c.key === key)).filter(Boolean);
+  return { kept, dropped, otherCats };
+}
+
 /** Up to four concrete to-dos, each backed by a number from the data. */
 export function actions({ name, rows, sources, questions, site, neighbour }) {
   const out = [];
@@ -273,7 +310,7 @@ export function outOfTen(matrix, entityId) {
   const pooled = (row) => {
     const t = row.cells.reduce((a, c) => a + (c.trials || 0), 0), m = row.cells.reduce((a, c) => a + (c.mentions || 0), 0);
     const r = rate(m, t);
-    return { id: row.id, name: row.name, rank: row.rank, trials: t, rate: r, of10: r === null ? null : Math.round(r * 10) };
+    return { id: row.id, name: row.name, rank: row.rank, trials: t, mentions: m, rate: r, of10: r === null ? null : Math.round(r * 10) };
   };
   const us = pooled(me);
   if (!us.trials) return null;
@@ -292,4 +329,19 @@ export function vsOutOfTen(matrix, aId, bId) {
   };
   const a = side('am'), b = side('bm');
   return a && b ? { a, b } : null;
+}
+
+/** Basis line under the 10-customers card: the pooled count it was rounded from. */
+export const tenBasis = (t) => `최근 4주 AI ${t.ais}곳 답변 ${t.us.trials.toLocaleString('ko-KR')}번 중 ${t.us.mentions.toLocaleString('ko-KR')}번(${pct(t.us.rate)}) → 10명 중 ${t.us.of10 ?? 0}명(반올림) · 앱 계산`;
+
+/** Weekly board subtitle: say when only the top few of a longer ranking are listed. */
+export const boardCount = (total, shown) => (total > shown ? `${total.toLocaleString('ko-KR')}곳 중 상위 ${shown}곳` : `${(total ?? shown).toLocaleString('ko-KR')}곳`);
+
+/** App screens; anything else is the not-found screen. */
+export const knownRoute = (parts) => !parts.length || ['search', 'b', 'vs', 'weekly'].includes(parts[0]);
+
+/** "다른 업종(카페 및 베이커리·이동통신 등) 질문 5개" — names the categories instead of calling the questions unrelated. */
+export function droppedLabel(qs) {
+  const names = qs.otherCats.slice(0, 2).map((c) => c.name_ko);
+  return `다른 업종${names.length ? `(${names.join('·')}${qs.otherCats.length > 2 ? ' 등' : ''})` : ''} 질문 ${qs.dropped.length}개`;
 }
